@@ -1,0 +1,1546 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Salesforce UIモック</title>
+    <style>
+      :root{
+        --brand:#0176d3; --brand-dark:#032d60; --brand-hover:#014486;
+        --bg:#f3f2f2; --card:#ffffff; --border:#dddbda; --border-strong:#c9c7c5;
+        --text:#181818; --text-weak:#5c5c5c; --text-faint:#747474;
+        --success:#2e844a; --success-bg:#dff5e5;
+        --warning:#fe9339; --error:#ea001e;
+        --radius:.25rem;
+        --shadow:0 2px 2px 0 rgba(0,0,0,.1);
+        --shadow-lg:0 4px 24px rgba(0,0,0,.28);
+        --font:"Salesforce Sans",-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        font-family:var(--font); background:var(--bg); color:var(--text);
+        font-size:.8125rem; line-height:1.5;
+        padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+      }
+      button,[role="button"],select,input,textarea{ font-family:inherit; font-size:inherit; }
+      button{ cursor:pointer; }
+      :focus-visible{ outline:2px solid var(--brand); outline-offset:1px; }
+
+      /* ---------- Global header ---------- */
+      .global-header{
+        background:#fff; border-bottom:1px solid var(--border);
+        display:flex; align-items:center; gap:.75rem;
+        padding:0 .75rem; min-height:3rem; position:sticky; top:0; z-index:60;
+      }
+      .launcher-btn{
+        width:2.25rem; height:2.25rem; border:0; background:transparent; border-radius:var(--radius);
+        display:grid; place-items:center; color:#5c5c5c; flex:none;
+      }
+      .launcher-btn:hover{ background:#f3f2f2; color:var(--brand); }
+      .launcher-btn svg{ width:1.25rem; height:1.25rem; }
+      .brand-mark{ display:flex; align-items:center; gap:.45rem; flex:none; user-select:none; }
+      .brand-mark .cloud{ color:#00a1e0; display:grid; place-items:center; }
+      .brand-mark .cloud svg{ width:2rem; height:2rem; }
+      .brand-mark .wordmark{ font-size:1.05rem; font-weight:700; color:var(--brand-dark); letter-spacing:-.01em; }
+      .brand-mark .wordmark em{ font-style:normal; color:#00a1e0; }
+      .global-search{ flex:1; max-width:34rem; margin:0 auto; position:relative; }
+      .global-search input{
+        width:100%; height:2rem; border:1px solid var(--border-strong); border-radius:var(--radius);
+        padding:0 .5rem 0 2rem; background:#fff; color:var(--text);
+      }
+      .global-search input::placeholder{ color:var(--text-faint); }
+      .global-search .s-icon{ position:absolute; left:.5rem; top:50%; transform:translateY(-50%); color:var(--text-faint); display:grid; place-items:center; pointer-events:none; }
+      .global-search .s-icon svg{ width:1rem; height:1rem; }
+      .search-results{
+        position:absolute; top:calc(100% + 4px); left:0; right:0; background:#fff;
+        border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg);
+        overflow:hidden; display:none; max-height:22rem; overflow-y:auto;
+      }
+      .search-results.open{ display:block; }
+      .search-results .sr-group{ padding:.4rem .75rem .15rem; font-size:.68rem; font-weight:700; color:var(--text-faint); letter-spacing:.04em; }
+      .search-results button.sr-item{
+        display:flex; align-items:center; gap:.6rem; width:100%; text-align:left;
+        border:0; background:#fff; padding:.5rem .75rem; min-height:2.5rem;
+      }
+      .search-results button.sr-item:hover{ background:#f3f6fb; }
+      .search-results .sr-empty{ padding:.9rem .75rem; color:var(--text-weak); }
+      .header-actions{ display:flex; align-items:center; gap:.15rem; flex:none; }
+      .header-actions .icon-btn{
+        width:2.25rem; height:2.25rem; border:0; background:transparent; border-radius:50%;
+        display:grid; place-items:center; color:#5c5c5c;
+      }
+      .header-actions .icon-btn:hover{ background:#f3f2f2; color:var(--brand); }
+      .header-actions .icon-btn svg{ width:1.15rem; height:1.15rem; }
+      .avatar{
+        width:2rem; height:2rem; border-radius:50%; background:var(--brand-dark); color:#fff;
+        display:grid; place-items:center; font-weight:700; font-size:.8rem; border:0; flex:none;
+      }
+
+      /* ---------- App nav ---------- */
+      .app-nav{
+        background:#fff; border-bottom:1px solid var(--border);
+        display:flex; align-items:stretch; gap:.25rem; padding:0 .75rem;
+        flex-wrap:wrap; position:sticky; top:3rem; z-index:55;
+      }
+      .app-name{
+        display:flex; align-items:center; gap:.5rem; font-weight:700; font-size:.95rem;
+        color:var(--brand-dark); padding:.45rem .75rem .45rem 0; margin-right:.25rem;
+        border-right:1px solid var(--border);
+      }
+      .app-tile{ width:1.6rem; height:1.6rem; border-radius:.3rem; background:linear-gradient(135deg,#0176d3,#032d60); display:grid; place-items:center; color:#fff; }
+      .app-tile svg{ width:1rem; height:1rem; }
+      .nav-tab{
+        border:0; background:transparent; padding:.55rem .8rem; min-height:2.75rem;
+        color:var(--text); font-size:.85rem; border-bottom:3px solid transparent;
+        display:flex; align-items:center; gap:.4rem;
+      }
+      .nav-tab:hover{ color:var(--brand); background:#f7f9fc; }
+      .nav-tab.active{ color:var(--brand); border-bottom-color:var(--brand); font-weight:700; box-shadow:inset 0 0 0 0 transparent; background:#eef4fb; }
+      .nav-tab .dot{ width:.5rem; height:.5rem; border-radius:2px; flex:none; }
+
+      /* ---------- Page frame ---------- */
+      .page{ padding:.75rem; max-width:110rem; margin:0 auto; }
+      .card{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); }
+
+      /* ---------- Buttons ---------- */
+      .btn{
+        display:inline-flex; align-items:center; justify-content:center; gap:.4rem;
+        min-height:2rem; padding:.3rem .9rem; border-radius:var(--radius);
+        border:1px solid var(--border-strong); background:#fff; color:var(--brand);
+        font-size:.8rem; font-weight:600; line-height:1.2; text-decoration:none; white-space:nowrap;
+      }
+      .btn:hover{ background:#f3f6fb; }
+      .btn.brand{ background:var(--brand); border-color:var(--brand); color:#fff; }
+      .btn.brand:hover{ background:var(--brand-hover); }
+      .btn.destructive{ color:var(--error); }
+      .btn.destructive:hover{ background:#fdf0f1; }
+      .btn:disabled{ opacity:.45; cursor:not-allowed; }
+      .btn svg{ width:.9rem; height:.9rem; flex:none; }
+      .btn-group{ display:inline-flex; }
+      .btn-group .btn{ border-radius:0; margin-left:-1px; }
+      .btn-group .btn:first-child{ border-radius:var(--radius) 0 0 var(--radius); margin-left:0; }
+      .btn-group .btn:last-child{ border-radius:0 var(--radius) var(--radius) 0; }
+
+      /* ---------- List view ---------- */
+      .list-head{ padding:.8rem 1rem .9rem; margin-bottom:.75rem; }
+      .list-head-top{ display:flex; align-items:flex-start; gap:.8rem; flex-wrap:wrap; }
+      .obj-icon{ width:2.6rem; height:2.6rem; border-radius:.35rem; display:grid; place-items:center; color:#fff; flex:none; }
+      .obj-icon svg{ width:1.5rem; height:1.5rem; }
+      .obj-icon.sm{ width:1.35rem; height:1.35rem; border-radius:.25rem; }
+      .obj-icon.sm svg{ width:.85rem; height:.85rem; }
+      .list-title small{ display:block; font-size:.75rem; color:var(--text-weak); font-weight:400; }
+      .list-title h1{ margin:0; font-size:1.25rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:.4rem; }
+      .list-title h1 .chev{ color:var(--text-faint); display:grid; place-items:center; }
+      .list-title h1 .chev svg{ width:1rem; height:1rem; }
+      .list-meta{ margin-top:.15rem; color:var(--text-weak); font-size:.75rem; }
+      .list-actions{ margin-left:auto; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+      .list-toolbar{ display:flex; align-items:center; gap:.5rem; margin-top:.8rem; flex-wrap:wrap; }
+      .list-search{ position:relative; }
+      .list-search input{ height:2rem; border:1px solid var(--border-strong); border-radius:var(--radius); padding:0 .5rem 0 1.9rem; width:15rem; max-width:70vw; }
+      .list-search .s-icon{ position:absolute; left:.5rem; top:50%; transform:translateY(-50%); color:var(--text-faint); display:grid; place-items:center; pointer-events:none; }
+      .list-search .s-icon svg{ width:.95rem; height:.95rem; }
+      .toolbar-spacer{ flex:1; }
+      .icon-tool{
+        width:2rem; height:2rem; border:1px solid var(--border-strong); background:#fff; border-radius:var(--radius);
+        display:grid; place-items:center; color:#5c5c5c;
+      }
+      .icon-tool:hover{ color:var(--brand); background:#f3f6fb; }
+      .icon-tool svg{ width:1rem; height:1rem; }
+
+      .table-wrap{ overflow:hidden; }
+      table.slds{ width:100%; border-collapse:collapse; background:#fff; }
+      table.slds th{
+        background:#fafaf9; color:var(--text-weak); font-size:.72rem; font-weight:700;
+        text-align:left; padding:.45rem .6rem; border-bottom:1px solid var(--border); white-space:nowrap;
+      }
+      table.slds td{ padding:.5rem .6rem; border-bottom:1px solid #ecebea; vertical-align:middle; }
+      table.slds tbody tr{ cursor:pointer; }
+      table.slds tbody tr:hover{ background:#f3f6fb; }
+      table.slds a.rec-link{ color:var(--brand); text-decoration:none; font-weight:600; }
+      table.slds a.rec-link:hover{ text-decoration:underline; }
+      .badge{
+        display:inline-block; padding:.08rem .5rem; border-radius:1rem; font-size:.7rem; font-weight:700;
+        background:#ecebea; color:var(--text-weak); white-space:nowrap;
+      }
+      .badge.blue{ background:#d8edff; color:var(--brand-dark); }
+      .badge.green{ background:var(--success-bg); color:var(--success); }
+      .badge.amber{ background:#fdeeda; color:#8a4b00; }
+      .badge.red{ background:#fde3e5; color:#a30012; }
+      .badge.purple{ background:#ece4fb; color:#4b2f8f; }
+      .empty-state{ padding:2.5rem 1rem; text-align:center; color:var(--text-weak); }
+      .empty-state .big{ font-size:1rem; font-weight:700; color:var(--text); margin-bottom:.25rem; }
+
+      /* ---------- Detail / highlights ---------- */
+      .highlight{ padding:1rem; margin-bottom:.75rem; }
+      .highlight-top{ display:flex; gap:.9rem; align-items:flex-start; flex-wrap:wrap; }
+      .highlight h1{ margin:.05rem 0 0; font-size:1.35rem; font-weight:700; }
+      .highlight .obj-label{ font-size:.75rem; color:var(--text-weak); }
+      .highlight-actions{ margin-left:auto; display:flex; gap:.5rem; flex-wrap:wrap; }
+      .compact-grid{
+        display:grid; grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));
+        gap:.6rem 1.5rem; margin-top:1rem; padding-top:.9rem; border-top:1px solid #ecebea;
+      }
+      .compact-field label{ display:block; font-size:.7rem; color:var(--text-faint); margin-bottom:.1rem; }
+      .compact-field .val{ font-size:.85rem; font-weight:600; word-break:break-word; }
+      .rt-control{ display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+      .rt-control label{ font-size:.7rem; color:var(--text-faint); font-weight:700; }
+      .rt-select{
+        height:2rem; border:1px solid var(--border-strong); border-radius:var(--radius);
+        padding:0 .4rem; background:#fff; color:var(--text); font-weight:600; min-width:9rem;
+      }
+
+      /* Path */
+      .path-card{ padding:.6rem .8rem; margin-bottom:.75rem; overflow:hidden; }
+      .path{ display:flex; list-style:none; margin:0; padding:0; }
+      .path li{ flex:1 1 0; min-width:0; }
+      .path button{
+        width:100%; height:2.1rem; border:0; position:relative; color:#fff; font-size:.75rem; font-weight:600;
+        background:#aeaeae; padding:0 .4rem 0 1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        clip-path:polygon(0 0, calc(100% - .65rem) 0, 100% 50%, calc(100% - .65rem) 100%, 0 100%, .65rem 50%);
+      }
+      .path li:first-child button{ clip-path:polygon(0 0, calc(100% - .65rem) 0, 100% 50%, calc(100% - .65rem) 100%, 0 100%); padding-left:.5rem; }
+      .path li.done button{ background:var(--success); }
+      .path li.current button{ background:var(--brand); }
+      .path li button:hover{ filter:brightness(1.1); }
+
+      /* Tabs */
+      .tabs-bar{ display:flex; gap:0; border-bottom:1px solid var(--border); padding:0 .5rem; flex-wrap:wrap; }
+      .tab-btn{
+        border:0; background:transparent; padding:.6rem .9rem; min-height:2.75rem; font-size:.85rem;
+        color:var(--text-weak); border-bottom:3px solid transparent; margin-bottom:-1px;
+      }
+      .tab-btn:hover{ color:var(--brand); }
+      .tab-btn.active{ color:var(--brand); font-weight:700; border-bottom-color:var(--brand); }
+      .tab-body{ padding:1rem; }
+
+      /* Detail sections */
+      .detail-grid{ display:grid; grid-template-columns:minmax(0,1fr) 22rem; gap:.75rem; align-items:start; }
+      .section-card{ margin-bottom:.75rem; overflow:hidden; }
+      .section-head{
+        display:flex; align-items:center; gap:.5rem; width:100%; text-align:left;
+        background:#f7f5f3; border:0; border-bottom:1px solid #ecebea; padding:.55rem .9rem;
+        font-size:.85rem; font-weight:700; color:var(--text); min-height:2.5rem;
+      }
+      .section-head .chev{ transition:transform .15s; color:var(--text-faint); display:grid; place-items:center; }
+      .section-head .chev svg{ width:.9rem; height:.9rem; }
+      .section-card.closed .section-head .chev{ transform:rotate(-90deg); }
+      .section-card.closed .section-body{ display:none; }
+      .section-body{ padding:.4rem .9rem .8rem; }
+      .field-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 2rem; }
+      .field{ padding:.45rem 0 .4rem; border-bottom:1px solid #ecebea; min-height:3rem; }
+      .field label{ display:block; font-size:.7rem; color:var(--text-faint); margin-bottom:.15rem; }
+      .field .val{ font-size:.85rem; word-break:break-word; }
+      .field .val.empty{ color:var(--text-faint); }
+      .field input,.field select,.field textarea{
+        width:100%; height:2rem; border:1px solid var(--border-strong); border-radius:var(--radius); padding:0 .45rem;
+      }
+      .field textarea{ height:auto; min-height:3.2rem; padding:.4rem .45rem; resize:vertical; }
+      @keyframes flashIn{ from{ background:#fff6d8; } to{ background:transparent; } }
+      .flash{ animation:flashIn 1.1s ease-out; }
+
+      /* Side column / related */
+      .side-card{ padding:.9rem 1rem; margin-bottom:.75rem; }
+      .side-card h3{ margin:0 0 .6rem; font-size:.85rem; font-weight:700; display:flex; align-items:center; gap:.5rem; }
+      .rel-item{
+        display:flex; gap:.6rem; align-items:center; width:100%; text-align:left;
+        border:0; border-top:1px solid #ecebea; background:#fff; padding:.55rem .1rem; min-height:2.75rem;
+      }
+      .rel-item:hover{ background:#f3f6fb; }
+      .rel-item .t{ font-weight:600; color:var(--brand); }
+      .rel-item .s{ font-size:.72rem; color:var(--text-weak); }
+      .rel-item:first-of-type{ border-top:0; }
+
+      /* Activity timeline */
+      .timeline{ list-style:none; margin:0; padding:0; }
+      .timeline li{ display:flex; gap:.7rem; padding:.6rem 0; border-bottom:1px solid #ecebea; }
+      .timeline li:last-child{ border-bottom:0; }
+      .tl-icon{ width:2rem; height:2rem; border-radius:var(--radius); display:grid; place-items:center; color:#fff; flex:none; }
+      .tl-icon svg{ width:1.05rem; height:1.05rem; }
+      .tl-body{ flex:1; min-width:0; }
+      .tl-body .t{ font-weight:600; }
+      .tl-body .s{ font-size:.75rem; color:var(--text-weak); }
+      .tl-body .note{ margin-top:.2rem; color:var(--text); }
+
+      /* Activities page */
+      .act-layout{ display:grid; grid-template-columns:repeat(auto-fit,minmax(19rem,1fr)); gap:.75rem; align-items:start; }
+      .act-item{ display:flex; gap:.7rem; padding:.7rem .9rem; border-bottom:1px solid #ecebea; align-items:flex-start; }
+      .act-item:last-child{ border-bottom:0; }
+      .done-btn{
+        width:1.6rem; height:1.6rem; border-radius:50%; border:2px solid var(--border-strong);
+        background:#fff; flex:none; display:grid; place-items:center; color:#fff; margin-top:.1rem; padding:0;
+      }
+      .done-btn svg{ width:.95rem; height:.95rem; opacity:0; }
+      .done-btn.done{ background:var(--success); border-color:var(--success); }
+      .done-btn.done svg{ opacity:1; }
+      .act-item .t{ font-weight:600; }
+      .act-item.completed .t{ text-decoration:line-through; color:var(--text-weak); }
+      .act-item .s{ font-size:.75rem; color:var(--text-weak); }
+      .act-item .due.overdue{ color:var(--error); font-weight:700; }
+
+      /* Home */
+      .home-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(17rem,1fr)); gap:.75rem; align-items:start; }
+      .home-card{ padding:1rem; margin-bottom:.75rem; }
+      .home-card h2{ margin:0 0 .7rem; font-size:.95rem; font-weight:700; display:flex; align-items:center; gap:.5rem; }
+      .kpi-row{ display:flex; gap:1.2rem; flex-wrap:wrap; }
+      .kpi .num{ font-size:1.5rem; font-weight:700; color:var(--brand-dark); line-height:1.1; }
+      .kpi .lbl{ font-size:.72rem; color:var(--text-weak); }
+      .bar-row{ display:grid; grid-template-columns:6.5rem 1fr 2.6rem; align-items:center; gap:.6rem; margin:.35rem 0; font-size:.78rem; }
+      .bar-track{ background:#ecebea; border-radius:1rem; height:.65rem; overflow:hidden; }
+      .bar-fill{ height:100%; background:var(--brand); border-radius:1rem; }
+      .bar-fill.green{ background:var(--success); }
+      .bar-fill.amber{ background:var(--warning); }
+
+      /* Modal */
+      .modal-backdrop{
+        position:fixed; inset:0; background:rgba(3,45,96,.45); z-index:100;
+        display:none; align-items:flex-start; justify-content:center; padding:4vh .75rem 1rem;
+      }
+      .modal-backdrop.open{ display:flex; }
+      .modal{
+        background:#fff; border-radius:.4rem; box-shadow:var(--shadow-lg); width:100%; max-width:38rem;
+        max-height:92vh; display:flex; flex-direction:column; overflow:hidden;
+      }
+      .modal header{ padding:1rem 1.25rem .4rem; text-align:center; position:relative; }
+      .modal header h2{ margin:0; font-size:1.15rem; font-weight:400; color:var(--text); }
+      .modal .close-x{
+        position:absolute; right:.6rem; top:.6rem; width:2.25rem; height:2.25rem; border:0; background:transparent;
+        border-radius:50%; color:var(--text-weak); display:grid; place-items:center;
+      }
+      .modal .close-x:hover{ background:#f3f2f2; }
+      .modal .close-x svg{ width:1.1rem; height:1.1rem; }
+      .modal .modal-body{ padding:.8rem 1.25rem 1rem; overflow-y:auto; }
+      .modal footer{ padding:.7rem 1.25rem; background:#f7f5f3; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:.5rem; }
+      .rt-option{
+        display:flex; gap:.7rem; align-items:flex-start; border:1px solid var(--border); border-radius:var(--radius);
+        padding:.7rem .8rem; margin-bottom:.55rem; cursor:pointer; min-height:3rem;
+      }
+      .rt-option:hover{ border-color:var(--brand); background:#f7fbff; }
+      .rt-option input{ margin-top:.2rem; width:1.1rem; height:1.1rem; accent-color:var(--brand); flex:none; }
+      .rt-option .rt-name{ font-weight:700; }
+      .rt-option .rt-desc{ font-size:.75rem; color:var(--text-weak); }
+      .form-grid{ display:grid; grid-template-columns:1fr 1fr; gap:.2rem 1.2rem; }
+      .form-field{ padding:.35rem 0; }
+      .form-field.full{ grid-column:1 / -1; }
+      .form-field label{ display:block; font-size:.72rem; color:var(--text-weak); margin-bottom:.25rem; }
+      .form-field label .req{ color:var(--error); }
+      .form-field input,.form-field select,.form-field textarea{
+        width:100%; height:2.1rem; border:1px solid var(--border-strong); border-radius:var(--radius); padding:0 .5rem;
+      }
+      .form-field textarea{ height:auto; min-height:3.4rem; padding:.45rem .5rem; resize:vertical; }
+      .form-note{ font-size:.75rem; color:var(--text-weak); background:#f7f5f3; border-radius:var(--radius); padding:.55rem .7rem; margin-bottom:.7rem; }
+
+      /* Toast */
+      .toast-zone{ position:fixed; top:.75rem; left:50%; transform:translateX(-50%); z-index:200; width:min(30rem,92vw); }
+      .toast{
+        display:flex; gap:.6rem; align-items:flex-start; background:var(--success); color:#fff;
+        border-radius:var(--radius); padding:.7rem .9rem; box-shadow:var(--shadow-lg); margin-bottom:.5rem;
+        animation:toastIn .18s ease-out;
+      }
+      .toast.info{ background:var(--brand-dark); }
+      .toast svg{ width:1.1rem; height:1.1rem; flex:none; margin-top:.1rem; }
+      .toast .tt{ font-weight:700; }
+      @keyframes toastIn{ from{ opacity:0; transform:translateY(-6px); } to{ opacity:1; transform:none; } }
+
+      /* App launcher popover */
+      .launcher-pop{
+        position:fixed; top:3.4rem; left:.6rem; z-index:90; background:#fff; border:1px solid var(--border);
+        border-radius:.4rem; box-shadow:var(--shadow-lg); padding:1rem; width:min(21rem,92vw); display:none;
+      }
+      .launcher-pop.open{ display:block; }
+      .launcher-pop h3{ margin:0 0 .7rem; font-size:.8rem; color:var(--text-weak); font-weight:700; }
+      .launcher-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem; }
+      .launcher-grid button{
+        border:0; background:#fff; border-radius:var(--radius); padding:.6rem .2rem; min-height:4rem;
+        display:flex; flex-direction:column; align-items:center; gap:.4rem; font-size:.72rem; color:var(--text);
+      }
+      .launcher-grid button:hover{ background:#f3f6fb; }
+
+      .row-menu-wrap{ position:relative; }
+      .row-menu{
+        position:absolute; right:0; top:calc(100% + 2px); z-index:30; background:#fff; border:1px solid var(--border);
+        border-radius:var(--radius); box-shadow:var(--shadow-lg); min-width:9rem; padding:.3rem 0; display:none;
+      }
+      .row-menu.open{ display:block; }
+      .row-menu button{ display:block; width:100%; text-align:left; border:0; background:#fff; padding:.5rem .8rem; min-height:2.25rem; }
+      .row-menu button:hover{ background:#f3f6fb; }
+      .row-menu button.danger{ color:var(--error); }
+
+      @media (max-width:900px){
+        .detail-grid{ grid-template-columns:1fr; }
+        .brand-mark .wordmark{ display:none; }
+        .global-search{ max-width:none; }
+      }
+      @media (max-width:720px){
+        .field-grid,.form-grid{ grid-template-columns:1fr; }
+        .hide-sm{ display:none !important; }
+        .path button{ font-size:.62rem; padding-left:.8rem; }
+        .highlight h1{ font-size:1.15rem; }
+        .app-name{ border-right:0; }
+        .page{ padding:.5rem; }
+      }
+      @media (prefers-reduced-motion:reduce){
+        .flash,.toast{ animation:none; }
+        .section-head .chev{ transition:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ===== Global header ===== -->
+    <div class="global-header">
+      <button class="launcher-btn" id="launcherBtn" aria-label="アプリランチャー" aria-haspopup="true">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="4.5" r="2"/><circle cx="12" cy="4.5" r="2"/><circle cx="19.5" cy="4.5" r="2"/><circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/><circle cx="4.5" cy="19.5" r="2"/><circle cx="12" cy="19.5" r="2"/><circle cx="19.5" cy="19.5" r="2"/></svg>
+      </button>
+      <div class="brand-mark" aria-hidden="true">
+        <span class="cloud"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 19a4.5 4.5 0 0 0 .42-8.98 6 6 0 0 0-11.7 1.22A4 4 0 0 0 6.5 19h11z"/></svg></span>
+        <span class="wordmark">sales<em>force</em></span>
+      </div>
+      <div class="global-search">
+        <span class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></span>
+        <input id="globalSearch" type="search" placeholder="Salesforce を検索…" aria-label="Salesforce を検索" autocomplete="off" />
+        <div class="search-results" id="searchResults" role="listbox"></div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" data-toast="お知らせはありません" aria-label="お知らせ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg></button>
+        <button class="icon-btn" data-toast="ヘルプはモックのため省略しています" aria-label="ヘルプ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.2"/><path d="M9.5 9.3A2.6 2.6 0 0 1 12 7.5c1.4 0 2.5 1 2.5 2.2 0 1.7-2.3 2-2.3 3.5"/><circle cx="12.2" cy="17" r=".4" fill="currentColor"/></svg></button>
+        <button class="avatar" data-toast="若林 さんとしてログイン中（モック）" aria-label="ユーザメニュー">若</button>
+      </div>
+    </div>
+
+    <!-- App launcher popover -->
+    <div class="launcher-pop" id="launcherPop">
+      <h3>アプリケーション</h3>
+      <div class="launcher-grid" id="launcherGrid"></div>
+    </div>
+
+    <!-- ===== App navigation ===== -->
+    <nav class="app-nav" id="appNav" aria-label="アプリケーションナビゲーション"></nav>
+
+    <main class="page" id="page"></main>
+
+    <!-- ===== Modal ===== -->
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <header>
+          <h2 id="modalTitle">新規</h2>
+          <button class="close-x" id="modalClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+        </header>
+        <div class="modal-body" id="modalBody"></div>
+        <footer id="modalFooter"></footer>
+      </div>
+    </div>
+
+    <div class="toast-zone" id="toastZone" aria-live="polite"></div>
+
+    <style>
+      /* --- additions matched to the real org's screens --- */
+      .app-nav{ border-bottom:2px solid #7ac74f; }
+      .nav-tab.active{ background:#eef7e6; color:var(--text); box-shadow:inset 0 3px 0 #7ac74f; border-bottom-color:transparent; font-weight:700; }
+      .nav-tab .nchev{ color:var(--text-faint); display:grid; place-items:center; }
+      .nav-tab .nchev svg{ width:.8rem; height:.8rem; }
+      .app-name{ cursor:pointer; }
+      .path li.done button{ background:#a38fe8; }
+      .path li.current button{ background:#2b1a8f; }
+      .path li.future button{ background:#e5e2f5; color:#5c5c7a; }
+      .path-wrap{ display:flex; gap:.6rem; align-items:stretch; }
+      .path-wrap .path{ flex:1; }
+      .path-mark{ flex:none; align-self:center; }
+      .dup-note{ display:flex; gap:.6rem; align-items:center; padding:.8rem 1rem; margin-bottom:.75rem; font-weight:600; }
+      .dup-note .dn-icon{ width:1.6rem; height:1.6rem; border-radius:.3rem; background:#f25c19; color:#fff; display:grid; place-items:center; flex:none; }
+      .dup-note .dn-icon svg{ width:1rem; height:1rem; }
+      .rel-links{ display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; padding:.7rem 1rem; margin-bottom:.75rem; }
+      .rel-links button{ border:0; background:transparent; color:#5b21b6; padding:.3rem .1rem; min-height:2rem; display:inline-flex; gap:.35rem; align-items:center; font-size:.8rem; }
+      .rel-links button:hover{ text-decoration:underline; }
+      .rel-links .rl-ic{ width:1.15rem; height:1.15rem; border-radius:.25rem; display:grid; place-items:center; color:#fff; flex:none; }
+      .rel-links .rl-ic svg{ width:.75rem; height:.75rem; }
+      /* Activity panel */
+      .act-panel{ padding:0; overflow:hidden; }
+      .act-panel .tabs-bar{ padding:0 .8rem; }
+      .act-body{ padding:.8rem .9rem 1rem; }
+      .act-btns{ display:flex; flex-wrap:wrap; gap:.45rem; margin-bottom:.6rem; }
+      .act-btn{
+        display:inline-flex; align-items:center; gap:.45rem; border:1px solid var(--border-strong);
+        background:#fff; border-radius:var(--radius); padding:.35rem .7rem; min-height:2.25rem;
+        color:#5b21b6; font-weight:600; font-size:.8rem;
+      }
+      .act-btn:hover{ background:#f3f6fb; }
+      .act-btn .ab-ic{ width:1.35rem; height:1.35rem; border-radius:.3rem; display:grid; place-items:center; color:#fff; flex:none; }
+      .act-btn .ab-ic svg{ width:.9rem; height:.9rem; }
+      .act-filter{ font-size:.72rem; color:var(--text-weak); text-align:right; margin:.2rem 0 .5rem; }
+      .act-sec-head{
+        display:flex; align-items:center; gap:.4rem; background:#f7f5f3; border-radius:var(--radius);
+        padding:.45rem .6rem; font-weight:700; font-size:.8rem; margin:.7rem 0 .3rem;
+      }
+      .act-sec-head .right{ margin-left:auto; font-weight:400; font-size:.72rem; color:var(--text-weak); }
+      .act-line{ display:flex; gap:.6rem; padding:.55rem .1rem; border-bottom:1px solid #ecebea; align-items:flex-start; }
+      .act-line:last-child{ border-bottom:0; }
+      .act-line .tl-icon{ width:1.7rem; height:1.7rem; }
+      .act-line .tl-icon svg{ width:.95rem; height:.95rem; }
+      .act-line .due{ margin-left:auto; font-size:.75rem; color:var(--text-weak); flex:none; }
+      .act-line .due.overdue{ color:var(--error); font-weight:700; }
+      .act-empty{ padding:.8rem .4rem; color:var(--text-weak); font-size:.78rem; text-align:center; }
+      /* Utility bar (bottom, as in the real org) */
+      .utility-bar{
+        position:fixed; left:0; right:0; bottom:0; z-index:80; background:#fff; border-top:1px solid var(--border);
+        display:flex; align-items:center; gap:.25rem; padding:0 .6rem;
+        padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+        min-height:2.3rem; box-shadow:0 -2px 8px rgba(0,0,0,.06);
+      }
+      .utility-bar button{
+        border:0; background:transparent; min-height:2.3rem; padding:.2rem .6rem; font-size:.78rem; font-weight:600;
+        display:inline-flex; align-items:center; gap:.4rem; color:var(--text);
+      }
+      .utility-bar button:hover{ color:var(--brand); }
+      .utility-bar button svg{ width:.95rem; height:.95rem; }
+      .util-panel{
+        position:fixed; left:.6rem; bottom:2.8rem; z-index:85; width:min(24rem,94vw); max-height:60vh; overflow-y:auto;
+        background:#fff; border:1px solid var(--border); border-radius:.4rem; box-shadow:var(--shadow-lg); display:none;
+      }
+      .util-panel.open{ display:block; }
+      .util-panel header{ padding:.7rem .9rem; border-bottom:1px solid var(--border); font-weight:700; display:flex; align-items:center; }
+      .util-panel header button{ margin-left:auto; }
+      .mini-table{ width:100%; border-collapse:collapse; }
+      .mini-table td,.mini-table th{ padding:.45rem .6rem; border-bottom:1px solid #ecebea; text-align:left; font-size:.8rem; }
+      .file-row{ display:flex; align-items:center; gap:.6rem; padding:.55rem .1rem; border-bottom:1px solid #ecebea; }
+      .file-row:last-child{ border-bottom:0; }
+      .file-ic{ width:1.8rem; height:1.8rem; border-radius:.3rem; background:#fde3e5; color:#a30012; display:grid; place-items:center; flex:none; font-size:.6rem; font-weight:800; }
+      a.plain-link{ color:#5b21b6; text-decoration:none; font-weight:600; }
+      a.plain-link:hover{ text-decoration:underline; }
+      .rt-badge-note{ font-size:.72rem; color:var(--text-weak); }
+      .hist-table{ width:100%; border-collapse:collapse; }
+      .hist-table th{ text-align:left; font-size:.72rem; color:var(--text-weak); padding:.4rem .5rem; border-bottom:1px solid var(--border); background:#fafaf9; }
+      .hist-table td{ padding:.45rem .5rem; border-bottom:1px solid #ecebea; }
+    </style>
+
+    <!-- ===== Utility bar ===== -->
+    <div class="utility-bar" id="utilityBar">
+      <button id="utilTodoBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>To Do List</button>
+      <button data-toast="マクロはモックのため省略しています"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Macros</button>
+      <button data-toast="フローはモックのため省略しています"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>フロー</button>
+      <button id="utilRecentBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>最近使ったデータ</button>
+    </div>
+    <div class="util-panel" id="utilPanel"></div>
+
+    <script>
+    'use strict';
+    /* ================= helpers ================= */
+    const $ = (s, r) => (r || document).querySelector(s);
+    const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let uidSeq = 1000;
+    const uid = p => p + (++uidSeq);
+
+    function toast(title, msg, info) {
+      const z = $('#toastZone');
+      const el = document.createElement('div');
+      el.className = 'toast' + (info ? ' info' : '');
+      el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 12.5l5 5L20 6.5"/></svg><div><div class="tt">' + esc(title) + '</div>' + (msg ? '<div>' + esc(msg) + '</div>' : '') + '</div>';
+      z.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 320); }, 3400);
+    }
+
+    /* ================= icons ================= */
+    const IC = {
+      lead: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.5l-6 3.4 1.3-6.7-5-4.7 6.8-.8z"/></svg>',
+      account: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 21V4.5A1.5 1.5 0 0 1 5.5 3h8A1.5 1.5 0 0 1 15 4.5V21h-3.6v-3.6H7.6V21H4zm11.8 0V9.2h2.7A1.5 1.5 0 0 1 20 10.7V21h-4.2zM7 5.8h2v2H7zm0 3.8h2v2H7zm0 3.8h2v2H7z"/></svg>',
+      opp: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 7.5l4.6 3.8L12 4.8l4.4 6.5L21 7.5 19.7 19H4.3L3 7.5z"/></svg>',
+      request: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor" stroke="none"/></svg>',
+      report: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20V10h3.5v10H4zm6-0V4h3.5v16H10zm6 0v-7h3.5v7H16z"/></svg>',
+      dashboard: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 4a1 1 0 0 1 1-1h7v8H3V4zm10-1h7a1 1 0 0 1 1 1v7h-8V3zM3 13h8v8H4a1 1 0 0 1-1-1v-7zm10 0h8v7a1 1 0 0 1-1 1h-7v-8z"/></svg>',
+      home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.2L12 3l9 8.2V21h-6.2v-6H9.2v6H3z"/></svg>',
+      phone: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 3h3l1.7 4.3-2 1.6a12.6 12.6 0 0 0 5.8 5.8l1.6-2L21 14.4v3a2.6 2.6 0 0 1-2.8 2.6C10 19.4 4.6 14 4 5.8A2.6 2.6 0 0 1 6.6 3z"/></svg>',
+      todo: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5h13v2.4H8zm0 5.8h13v2.4H8zM8 16.6h13V19H8zM3.2 5.2l1.1 1.1 2-2.2 1.2 1.1-3.2 3.4L2 6.4zm0 6l1.1 1.1 2-2.2 1.2 1.1-3.2 3.4L2 12.4zm0 6l1.1 1.1 2-2.2 1.2 1.1-3.2 3.4L2 18.4z"/></svg>',
+      event: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 4.2V19h14V8.2H5zM7 2h2.4v3.4H7zm7.6 0H17v3.4h-2.4z"/></svg>',
+      mail: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-13zm1.8.3L12 11l7.2-5.2H4.8z"/></svg>',
+      check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+      chevD: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 9l7 7 7-7"/></svg>',
+      pencil: '<svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" style="color:#747474;vertical-align:-2px"><path d="M3 17.2V21h3.8L17.9 9.9l-3.8-3.8L3 17.2zM20.7 7.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8z"/></svg>',
+      person: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0 2c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5z"/></svg>'
+    };
+
+    const OBJECTS = {
+      lead:    { key:'lead',    label:'反響',       color:'#06a59a', icon:'lead',    listName:'すべての反響' },
+      account: { key:'account', label:'売主／買主', color:'#7f7de0', icon:'account', listName:'すべての売主／買主' },
+      opp:     { key:'opp',     label:'商談',       color:'#f25c19', icon:'opp',     listName:'若林作業用' },
+      request: { key:'request', label:'依頼書',     color:'#4a90d9', icon:'request', listName:'最近参照したデータ' }
+    };
+    const STAFF = ['若林', '佐々木 健', '中村 葵', '小林 翔太', '高橋 美咲'];
+    const MEDIAS = ['楽待', '健美家', 'イエウール', 'LIFULL HOME\'S', 'HOME4U', 'リビンマッチ', 'すまいステップ', '自社サイト'];
+
+    /* ================= record types & layouts ================= */
+    const RT_LIST = [
+      { id:'kubun',      label:'区分売主', desc:'区分マンションの売却に関するレイアウト' },
+      { id:'ittoSeller', label:'一棟売主', desc:'一棟アパート・マンション売却のレイアウト' },
+      { id:'ittoBuyer',  label:'一棟買主', desc:'一棟物件の購入希望に関するレイアウト' },
+      { id:'tochi',      label:'土地',     desc:'土地の売却・活用に関するレイアウト' }
+    ];
+    const rtLabel = id => (RT_LIST.find(r => r.id === id) || {}).label || id || '—';
+
+    const SELL_FIELDS = [['希望売却価格','kibouKakaku'],['査定額','sateigaku'],['売却理由','riyuu'],['引渡し時期','hikiwatashi'],['媒介契約','baikaiKeiyaku']];
+    const RT_LAYOUTS = {
+      kubun: [
+        { title:'物件情報（区分マンション）', fields:[['物件名','propName'],['所在地','propAddr'],['専有面積','senyu'],['間取り','madori'],['所在階','floor'],['総階数','floors'],['バルコニー面積','balcony'],['向き','muki'],['築年月','chikunen']] },
+        { title:'管理・費用', fields:[['管理費（月額）','kanrihi'],['修繕積立金（月額）','shuzen'],['管理形態','kanriKeitai'],['駐車場','chushajo']] },
+        { title:'売却条件', fields:SELL_FIELDS }
+      ],
+      ittoSeller: [
+        { title:'物件情報（一棟）', fields:[['物件名','propName'],['所在地','propAddr'],['構造','kozo'],['築年月','chikunen'],['総戸数','sokosu'],['延床面積','nobeyuka'],['土地面積','tochiMenseki'],['階数','floors']] },
+        { title:'収益情報', fields:[['年間賃料収入','nenkanChinryo'],['表面利回り','rimawari'],['稼働率','kadouritsu'],['管理会社','kanriGaisha']] },
+        { title:'売却条件', fields:SELL_FIELDS }
+      ],
+      ittoBuyer: [
+        { title:'購入希望条件', fields:[['希望エリア','kibouArea'],['購入予算','yosan'],['希望利回り','kibouRimawari'],['希望種別','kibouShubetsu'],['築年数条件','chikunenJoken'],['希望構造','kibouKozo']] },
+        { title:'資金計画', fields:[['自己資金','jikoShikin'],['融資状況','yushiJokyo'],['購入時期','kounyuJiki'],['購入名義','kounyuMeigi']] },
+        { title:'紹介・活動状況', fields:[['紹介済み物件数','shokaiSu'],['内見数','naikenSu'],['買付状況','kaitsuke']] }
+      ],
+      tochi: [
+        { title:'土地情報', fields:[['所在地','propAddr'],['地目','chimoku'],['地積','chiseki'],['用途地域','yotoChiiki'],['建ぺい率','kenpeiritsu'],['容積率','yosekiritsu'],['接道','setsudo'],['最寄駅','moyoriEki']] },
+        { title:'売却・活用条件', fields:[['希望価格','kibouKakaku'],['測量状況','sokuryo'],['境界確定','kyokai'],['引渡し条件','hikiwatashiJoken'],['媒介契約','baikaiKeiyaku']] }
+      ]
+    };
+    const RT_DEFAULTS = {
+      kubun: { propName:'サンプルレジデンス', propAddr:'東京都内（サンプル）', senyu:'55.20㎡', madori:'2LDK', floor:'5階', floors:'10階建', balcony:'8.40㎡', muki:'南向き', chikunen:'2008年3月', kanrihi:'¥9,800', shuzen:'¥7,300', kanriKeitai:'全部委託', chushajo:'空きなし', kibouKakaku:'¥32,800,000', sateigaku:'¥31,500,000', riyuu:'住み替え', hikiwatashi:'相談', baikaiKeiyaku:'専任媒介' },
+      ittoSeller: { propName:'サンプルハイツ', propAddr:'大阪府内（サンプル）', kozo:'木造', chikunen:'1995年6月', sokosu:'12戸', nobeyuka:'385.50㎡', tochiMenseki:'210.30㎡', floors:'3階建', nenkanChinryo:'¥7,200,000', rimawari:'8.10%', kadouritsu:'92%', kanriGaisha:'サンプル管理株式会社', kibouKakaku:'¥89,000,000', sateigaku:'¥85,000,000', riyuu:'資産整理', hikiwatashi:'相談', baikaiKeiyaku:'専任媒介' },
+      ittoBuyer: { kibouArea:'東京都・神奈川県', yosan:'¥120,000,000 まで', kibouRimawari:'7.5% 以上', kibouShubetsu:'一棟アパート', chikunenJoken:'築25年以内', kibouKozo:'木造・軽量鉄骨 可', jikoShikin:'¥25,000,000', yushiJokyo:'金融機関と事前相談済み', kounyuJiki:'3か月以内', kounyuMeigi:'個人', shokaiSu:'6件', naikenSu:'2件', kaitsuke:'未提出' },
+      tochi: { propAddr:'千葉県内（サンプル）', chimoku:'宅地', chiseki:'165.28㎡（50坪）', yotoChiiki:'第一種住居地域', kenpeiritsu:'60%', yosekiritsu:'200%', setsudo:'南側 4m 公道に 8m 接道', moyoriEki:'JR総武線 サンプル駅 徒歩12分', kibouKakaku:'¥28,000,000', sokuryo:'確定測量済み', kyokai:'確定済み', hikiwatashiJoken:'現況渡し', baikaiKeiyaku:'一般媒介' }
+    };
+    /* 依頼書は区分のとき「図面」セクション（実画面の項目構成） */
+    const REQ_LAYOUTS = {
+      kubun: [ { title:'図面', fields:[['★図面金額','zumenKingaku'],['★媒介種類','baikaiShurui'],['★現況','genkyo'],['★賃料','chinryo'],['★賃料条件','chinryoJoken'],['管理費','kanrihi'],['修繕積立金','shuzen'],['カンツミ合計','kantsumi'],['その他費用','sonota'],['★サブ会社','subGaisha'],['★作成期限','sakuseiKigen'],['完了日','kanryobi'],['作成者','sakuseisha'],['確認者','kakuninsha'],['備考','biko']] } ],
+      ittoSeller: [ { title:'図面・収益情報', fields:[['★図面金額','zumenKingaku'],['★媒介種類','baikaiShurui'],['★現況','genkyo'],['総戸数','sokosu'],['年間賃料','nenkanChinryo'],['表面利回り','rimawari'],['管理費','kanrihi'],['その他費用','sonota'],['★サブ会社','subGaisha'],['★作成期限','sakuseiKigen'],['完了日','kanryobi'],['作成者','sakuseisha'],['確認者','kakuninsha'],['備考','biko']] } ],
+      ittoBuyer: [ { title:'購入希望条件', fields:[['希望エリア','kibouArea'],['購入予算','yosan'],['希望利回り','kibouRimawari'],['希望種別','kibouShubetsu'],['★作成期限','sakuseiKigen'],['完了日','kanryobi'],['作成者','sakuseisha'],['確認者','kakuninsha'],['備考','biko']] } ],
+      tochi: [ { title:'土地情報', fields:[['地目','chimoku'],['地積','chiseki'],['用途地域','yotoChiiki'],['建ぺい率','kenpeiritsu'],['容積率','yosekiritsu'],['接道','setsudo'],['★図面金額（希望価格）','zumenKingaku'],['★作成期限','sakuseiKigen'],['完了日','kanryobi'],['作成者','sakuseisha'],['確認者','kakuninsha'],['備考','biko']] } ]
+    };
+    const REQ_DEFAULTS = {
+      zumenKingaku:'¥32,800,000', baikaiShurui:'専任媒介', genkyo:'賃貸中', chinryo:'¥108,000', chinryoJoken:'サブリース継承', kanrihi:'¥8,200', shuzen:'¥6,100', kantsumi:'¥14,300', sonota:'—', subGaisha:'サンプルリース株式会社', sakuseiKigen:'2026/12/19 19:00', kanryobi:'', sakuseisha:'中村 葵', kakuninsha:'高橋 美咲', biko:'サンプル備考です。'
+    };
+</script>
+
+<script>
+    'use strict';
+    /* ================= sample data (すべて架空) ================= */
+    const DB = {
+      lead: [
+        { id:'L1', sei:'山田', mei:'太郎', kana:'やまだ たろう', age:'52', addr:'東京都世田谷区', phone:'090-1234-5001', phone2:'', email:'t.yamada@example.co.jp', rt:'区分', created:'2026/12/14 17:35', media:'楽待', status:'対応中', owner:'若林', firstResponder:'佐々木 健', history:[] },
+        { id:'L2', sei:'佐藤', mei:'健一', kana:'さとう けんいち', age:'61', addr:'神奈川県横浜市', phone:'090-1234-5002', phone2:'045-000-5002', email:'k.sato@example.co.jp', rt:'区分', created:'2026/12/14 16:03', media:'LIFULL HOME\'S', status:'新規', owner:'若林', firstResponder:'', history:[] },
+        { id:'L3', sei:'鈴木', mei:'美咲', kana:'すずき みさき', age:'45', addr:'大阪府大阪市', phone:'090-1234-5003', phone2:'', email:'m.suzuki@example.co.jp', rt:'一棟', created:'2026/12/14 15:20', media:'イエウール', status:'初期対応済み', owner:'中村 葵', firstResponder:'中村 葵', history:[] },
+        { id:'L4', sei:'高橋', mei:'一郎', kana:'たかはし いちろう', age:'58', addr:'愛知県名古屋市', phone:'090-1234-5004', phone2:'', email:'i.takahashi@example.co.jp', rt:'区分', created:'2026/12/14 13:41', media:'健美家', status:'対応中', owner:'小林 翔太', firstResponder:'小林 翔太', history:[] },
+        { id:'L5', sei:'田中', mei:'裕子', kana:'たなか ゆうこ', age:'49', addr:'東京都練馬区', phone:'090-1234-5005', phone2:'', email:'y.tanaka@example.co.jp', rt:'一棟', created:'2026/12/14 11:38', media:'HOME4U', status:'1stメール', owner:'若林', firstResponder:'佐々木 健', history:[] },
+        { id:'L6', sei:'伊藤', mei:'大輔', kana:'いとう だいすけ', age:'44', addr:'埼玉県さいたま市', phone:'090-1234-5006', phone2:'', email:'d.ito@example.co.jp', rt:'一棟', created:'2026/12/14 10:42', media:'リビンマッチ', status:'対応中', owner:'高橋 美咲', firstResponder:'高橋 美咲', history:[] },
+        { id:'L7', sei:'渡辺', mei:'さくら', kana:'わたなべ さくら', age:'55', addr:'千葉県市川市', phone:'090-1234-5007', phone2:'', email:'s.watanabe@example.co.jp', rt:'土地', created:'2026/12/14 10:11', media:'すまいステップ', status:'初期対応済み', owner:'中村 葵', firstResponder:'中村 葵', history:[] },
+        { id:'L8', sei:'中村', mei:'亮', kana:'なかむら りょう', age:'39', addr:'東京都大田区', phone:'090-1234-5008', phone2:'', email:'r.nakamura@example.co.jp', rt:'区分', created:'2026/12/13 23:22', media:'自社サイト', status:'新規', owner:'若林', firstResponder:'', history:[] }
+      ],
+      account: [
+        { id:'A1', name:'山田 太郎', kana:'やまだ たろう', age:'52', addr:'東京都世田谷区サンプル町1-2-3', phone:'090-1234-5001', phone2:'03-0000-5001', email:'t.yamada@example.co.jp', rt:'kubun', hankyoDate:'2026/12/14 17:35', media:'楽待', owner:'若林', history:[], v:{ propName:'サンプルレジデンス代田橋', propAddr:'東京都渋谷区サンプル町2-3-4', senyu:'58.40㎡', madori:'2LDK', floor:'1階', floors:'8階建', kibouKakaku:'¥33,500,000', sateigaku:'¥32,000,000' } },
+        { id:'A2', name:'佐藤 健一', kana:'さとう けんいち', age:'61', addr:'神奈川県横浜市サンプル区5-6-7', phone:'090-1234-5002', phone2:'', email:'k.sato@example.co.jp', rt:'kubun', hankyoDate:'2026/12/12 09:14', media:'LIFULL HOME\'S', owner:'佐々木 健', history:[], v:{ propName:'グリーンヒルズ青葉台', propAddr:'神奈川県横浜市青葉区サンプル1-1', senyu:'70.15㎡', madori:'3LDK', floor:'2階', floors:'5階建', kibouKakaku:'¥41,200,000', sateigaku:'¥39,800,000' } },
+        { id:'A3', name:'鈴木 美咲', kana:'すずき みさき', age:'45', addr:'大阪府大阪市サンプル区8-9-10', phone:'090-1234-5003', phone2:'', email:'m.suzuki@example.co.jp', rt:'ittoSeller', hankyoDate:'2026/12/10 14:02', media:'イエウール', owner:'中村 葵', history:[], v:{ propName:'サンライズ新大阪', propAddr:'大阪府大阪市淀川区サンプル3-2-1', sokosu:'18戸', kozo:'鉄骨造', kibouKakaku:'¥128,000,000', sateigaku:'¥121,000,000', rimawari:'7.85%', nenkanChinryo:'¥10,050,000' } },
+        { id:'A4', name:'高橋 一郎', kana:'たかはし いちろう', age:'58', addr:'愛知県名古屋市サンプル区11-12', phone:'090-1234-5004', phone2:'', email:'i.takahashi@example.co.jp', rt:'ittoSeller', hankyoDate:'2026/12/08 10:45', media:'健美家', owner:'小林 翔太', history:[], v:{ propName:'パークサイド亀有', propAddr:'東京都葛飾区サンプル4-5-6', sokosu:'10戸', kozo:'木造', kibouKakaku:'¥76,500,000', sateigaku:'¥72,000,000' } },
+        { id:'A5', name:'田中 裕子', kana:'たなか ゆうこ', age:'49', addr:'東京都練馬区サンプル町13-14', phone:'090-1234-5005', phone2:'', email:'y.tanaka@example.co.jp', rt:'ittoBuyer', hankyoDate:'2026/12/05 16:30', media:'HOME4U', owner:'若林', history:[], v:{ kibouArea:'東京都城南エリア', yosan:'¥150,000,000 まで', kibouRimawari:'7.0% 以上', shokaiSu:'9件', naikenSu:'3件' } },
+        { id:'A6', name:'伊藤 大輔', kana:'いとう だいすけ', age:'44', addr:'埼玉県さいたま市サンプル区15-16', phone:'090-1234-5006', phone2:'', email:'d.ito@example.co.jp', rt:'ittoBuyer', hankyoDate:'2026/12/03 12:20', media:'リビンマッチ', owner:'高橋 美咲', history:[], v:{ kibouArea:'埼玉県・千葉県', yosan:'¥80,000,000 まで', kibouRimawari:'8.0% 以上', kibouShubetsu:'一棟アパート' } },
+        { id:'A7', name:'渡辺 さくら', kana:'わたなべ さくら', age:'55', addr:'千葉県市川市サンプル町17-18', phone:'090-1234-5007', phone2:'', email:'s.watanabe@example.co.jp', rt:'tochi', hankyoDate:'2026/12/01 09:05', media:'すまいステップ', owner:'中村 葵', history:[], v:{ propAddr:'千葉県市川市サンプル町17-18', chiseki:'198.34㎡（60坪）', kibouKakaku:'¥34,000,000' } },
+        { id:'A8', name:'中村 亮', kana:'なかむら りょう', age:'39', addr:'東京都大田区サンプル町19-20', phone:'090-1234-5008', phone2:'', email:'r.nakamura@example.co.jp', rt:'kubun', hankyoDate:'2026/11/28 18:40', media:'自社サイト', owner:'若林', history:[], v:{ propName:'エムズコート横浜', propAddr:'神奈川県横浜市西区サンプル2-2', senyu:'48.90㎡', madori:'1LDK', floor:'3階', floors:'12階建', kibouKakaku:'¥29,800,000', sateigaku:'¥28,500,000' } }
+      ],
+      opp: [
+        { id:'O1', name:'サンプルレジデンス代田橋105', sellerId:'A1', rt:'kubun', stage:'アポ前', owner:'佐々木 健', hankyoDate:'2026/12/10', closeDate:'2026/12/31', baikaiDate:'', baikaiRenew:'', history:[], v:{ propName:'サンプルレジデンス代田橋', senyu:'58.40㎡', madori:'2LDK', floor:'1階', kibouKakaku:'¥33,500,000' } },
+        { id:'O2', name:'グリーンヒルズ青葉台201', sellerId:'A2', rt:'kubun', stage:'商談中', owner:'佐々木 健', hankyoDate:'2026/12/08', closeDate:'2027/01/31', baikaiDate:'', baikaiRenew:'', history:[], v:{ propName:'グリーンヒルズ青葉台', senyu:'70.15㎡', madori:'3LDK', floor:'2階', kibouKakaku:'¥41,200,000' } },
+        { id:'O3', name:'サンライズ新大阪109', sellerId:'A3', rt:'ittoSeller', stage:'媒介契約', owner:'中村 葵', hankyoDate:'2026/12/02', closeDate:'2027/02/28', baikaiDate:'2026/12/09', baikaiRenew:'2027/03/09', history:[], v:{ propName:'サンライズ新大阪', sokosu:'18戸', kibouKakaku:'¥128,000,000', rimawari:'7.85%' } },
+        { id:'O4', name:'パークサイド亀有503', sellerId:'A4', rt:'kubun', stage:'片判', owner:'小林 翔太', hankyoDate:'2026/11/20', closeDate:'2026/12/25', baikaiDate:'2026/11/27', baikaiRenew:'2027/02/27', history:[], v:{ propName:'パークサイド亀有', senyu:'62.30㎡', madori:'3LDK', floor:'5階', kibouKakaku:'¥36,900,000' } },
+        { id:'O5', name:'城南エリア一棟 購入商談', sellerId:'A5', rt:'ittoBuyer', stage:'商談中', owner:'若林', hankyoDate:'2026/12/05', closeDate:'2027/03/31', baikaiDate:'', baikaiRenew:'', history:[], v:{ kibouArea:'東京都城南エリア', yosan:'¥150,000,000 まで', kibouRimawari:'7.0% 以上' } },
+        { id:'O6', name:'さくら台 土地売却商談', sellerId:'A7', rt:'tochi', stage:'商談中', owner:'中村 葵', hankyoDate:'2026/12/01', closeDate:'2027/01/31', baikaiDate:'', baikaiRenew:'', history:[], v:{ propAddr:'千葉県市川市サンプル町17-18', chiseki:'198.34㎡（60坪）', kibouKakaku:'¥34,000,000' } },
+        { id:'O7', name:'エムズコート横浜304', sellerId:'A8', rt:'kubun', stage:'クローズ済み', owner:'若林', hankyoDate:'2026/10/15', closeDate:'2026/11/30', baikaiDate:'2026/10/22', baikaiRenew:'', history:[], v:{ propName:'エムズコート横浜', senyu:'48.90㎡', madori:'1LDK', floor:'3階', kibouKakaku:'¥29,800,000' } },
+        { id:'O8', name:'テストハイツ本町603', sellerId:'A4', rt:'ittoSeller', stage:'不成立', owner:'小林 翔太', hankyoDate:'2026/11/10', closeDate:'2026/12/15', baikaiDate:'', baikaiRenew:'', history:[], v:{ propName:'テストハイツ本町', sokosu:'8戸', kibouKakaku:'¥54,000,000' } }
+      ],
+      request: [
+        { id:'R1', name:'サンプルレジデンス代田橋105', oppId:'O1', sellerId:'A1', rt:'kubun', owner:'佐々木 健', tohon:'2026.11', history:[], v:{ zumenKingaku:'¥33,500,000', chinryo:'¥111,000', sakuseiKigen:'2026/12/16 19:00', kanryobi:'', biko:'※サブリース継承条件有（サンプル）' } },
+        { id:'R2', name:'サンライズ新大阪109', oppId:'O3', sellerId:'A3', rt:'ittoSeller', owner:'中村 葵', tohon:'2026.10', history:[], v:{ zumenKingaku:'¥128,000,000', sokosu:'18戸', nenkanChinryo:'¥10,050,000', rimawari:'7.85%', sakuseiKigen:'2026/12/18 19:00', kanryobi:'2026/12/11', biko:'一棟図面・収益資料一式（サンプル）' } },
+        { id:'R3', name:'グリーンヒルズ青葉台201', oppId:'O2', sellerId:'A2', rt:'kubun', owner:'佐々木 健', tohon:'2026.12', history:[], v:{ zumenKingaku:'¥41,200,000', chinryo:'¥128,000', sakuseiKigen:'2026/12/20 19:00', kanryobi:'', biko:'' } },
+        { id:'R4', name:'さくら台 土地売却商談', oppId:'O6', sellerId:'A7', rt:'tochi', owner:'中村 葵', tohon:'2026.11', history:[], v:{ zumenKingaku:'¥34,000,000', chiseki:'198.34㎡（60坪）', sakuseiKigen:'2026/12/22 19:00', kanryobi:'', biko:'公図・測量図あり（サンプル）' } },
+        { id:'R5', name:'城南エリア一棟 購入商談', oppId:'O5', sellerId:'A5', rt:'ittoBuyer', owner:'若林', tohon:'—', history:[], v:{ sakuseiKigen:'2026/12/24 19:00', kanryobi:'', biko:'購入希望条件の整理依頼（サンプル）' } }
+      ]
+    };
+    const LEAD_STAGES = ['新規', '初期対応済み', '1stメール', '対応中', '取引開始済み'];
+    const OPP_STAGES = ['アポ前', '商談中', '賃貸管理', '媒介契約', '片判', '両判（決済待）', 'クローズ済み'];
+
+    const findRec = (obj, id) => (DB[obj] || []).find(r => r.id === id);
+    const sellerName = id => { const a = findRec('account', id); return a ? a.name : '—'; };
+    const oppName = id => { const o = findRec('opp', id); return o ? o.name : '—'; };
+    function vals(objKey, rec) {
+      const base = objKey === 'request' ? Object.assign({}, REQ_DEFAULTS, RT_DEFAULTS[rec.rt] || {}) : Object.assign({}, RT_DEFAULTS[rec.rt] || {});
+      return Object.assign(base, rec.v || {});
+    }
+
+    /* ================= activities ================= */
+    const ACT_STORE = {};
+    const ACT_META = {
+      log:   { label:'活動の記録', color:'#06a59a', icon:'phone' },
+      todo:  { label:'ToDo',       color:'#2e844a', icon:'todo' },
+      event: { label:'行動',       color:'#9050e9', icon:'event' },
+      email: { label:'メール',     color:'#747474', icon:'mail' }
+    };
+    function seedActivities(objKey, rec) {
+      const key = objKey + ':' + rec.id;
+      if (ACT_STORE[key]) return ACT_STORE[key];
+      const who = rec.owner || '若林';
+      const nm = objKey === 'lead' ? (rec.sei + ' ' + (rec.mei || '')) : rec.name;
+      const list = [
+        { id: uid('act'), type:'todo', title:'アポ報告書', due:'12/16', dueLabel:'12月16日', upcoming:true, done:false, note: who + ' さんには今後の ToDo があります' },
+        { id: uid('act'), type:'event', title:'訪問アポ（' + nm + ' 様）', due:'12/18', dueLabel:'12月18日 14:00', upcoming:true, done:false, note:'訪問して売却の進め方を説明する' },
+        { id: uid('act'), type:'log', title:'初回架電メモ', due:'12/12', dueLabel:'12月12日', upcoming:false, done:true, note:'電話で状況をヒアリング。査定資料の送付を約束した（サンプル）。' },
+        { id: uid('act'), type:'email', title:'査定資料を送付', due:'12/11', dueLabel:'12月11日', upcoming:false, done:true, note: who + ' さんが ' + nm + ' さんへメールを送信しました' },
+        { id: uid('act'), type:'todo', title:'反響対応メモの作成', due:'12/10', dueLabel:'12月10日', upcoming:false, done:true, note:'対応内容を記録済み' }
+      ];
+      ACT_STORE[key] = list;
+      return list;
+    }
+    function allActivities() {
+      const out = [];
+      Object.keys(DB).forEach(ok => DB[ok].forEach(r => seedActivities(ok, r).forEach(a => out.push({ obj: ok, rec: r, act: a }))));
+      return out;
+    }
+
+    /* ================= state & navigation ================= */
+    const state = { view:'home', obj:null, id:null, tab:'詳細', editing:false, listQuery:'', recent:[] };
+    function pushRecent(obj, id) {
+      state.recent = state.recent.filter(x => !(x.obj === obj && x.id === id));
+      const r = findRec(obj, id); if (!r) return;
+      state.recent.unshift({ obj, id, name: obj === 'lead' ? (r.sei + ' ' + (r.mei || '')) : r.name });
+      state.recent = state.recent.slice(0, 8);
+    }
+    function go(view, obj, id) {
+      state.view = view; state.obj = obj || null; state.id = id || null;
+      state.tab = '詳細'; state.editing = false; state.listQuery = '';
+      if (view === 'detail' && obj && id) pushRecent(obj, id);
+      render();
+      window.scrollTo(0, 0);
+    }
+    function recDisplayName(obj, r) { return obj === 'lead' ? (r.sei + ' ' + (r.mei || '')).trim() : r.name; }
+
+    function renderNav() {
+      const items = [
+        { view:'list', obj:'lead', label:'反響' },
+        { view:'list', obj:'account', label:'売主／買主' },
+        { view:'list', obj:'opp', label:'商談' },
+        { view:'reports', label:'レポート' },
+        { view:'dashboard', label:'ダッシュボード' },
+        { view:'list', obj:'request', label:'依頼書' }
+      ];
+      const isActive = it => (state.view === it.view && (!it.obj || state.obj === it.obj)) || (state.view === 'detail' && state.obj === it.obj);
+      $('#appNav').innerHTML =
+        '<div class="app-name" id="appNameHome" role="button" tabindex="0" title="ホームへ"><span class="app-tile"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20V9.5L12 3l8 6.5V20h-5.5v-6h-5v6H4z"/></svg></span>若林作業台</div>' +
+        items.map(it => '<button class="nav-tab' + (isActive(it) ? ' active' : '') + '" data-nav="' + it.view + '" data-obj="' + (it.obj || '') + '">' + esc(it.label) + '<span class="nchev">' + IC.chevD + '</span></button>').join('');
+      $$('#appNav [data-nav]').forEach(b => b.addEventListener('click', () => {
+        const v = b.dataset.nav, o = b.dataset.obj || null;
+        if (v === 'list') go('list', o); else go(v);
+      }));
+      $('#appNameHome').addEventListener('click', () => go('home'));
+    }
+    function renderLauncher() {
+      const apps = [
+        { label:'ホーム', icon:'home', color:'#0176d3', view:'home' },
+        { label:'反響', icon:'lead', color:OBJECTS.lead.color, view:'list', obj:'lead' },
+        { label:'売主／買主', icon:'account', color:OBJECTS.account.color, view:'list', obj:'account' },
+        { label:'商談', icon:'opp', color:OBJECTS.opp.color, view:'list', obj:'opp' },
+        { label:'依頼書', icon:'request', color:OBJECTS.request.color, view:'list', obj:'request' },
+        { label:'レポート', icon:'report', color:'#9050e9', view:'reports' },
+        { label:'ダッシュボード', icon:'dashboard', color:'#032d60', view:'dashboard' }
+      ];
+      $('#launcherGrid').innerHTML = apps.map((a, i) =>
+        '<button data-app="' + i + '"><span class="obj-icon" style="background:' + a.color + ';width:2.4rem;height:2.4rem">' + IC[a.icon] + '</span>' + esc(a.label) + '</button>').join('');
+      $$('#launcherGrid [data-app]').forEach(b => b.addEventListener('click', () => {
+        const a = apps[+b.dataset.app];
+        $('#launcherPop').classList.remove('open');
+        if (a.view === 'list') go('list', a.obj); else go(a.view);
+      }));
+    }
+</script>
+
+<script>
+    'use strict';
+    /* ================= shared bits ================= */
+    function objIcon(obj, sm) {
+      const o = OBJECTS[obj];
+      return '<span class="obj-icon' + (sm ? ' sm' : '') + '" style="background:' + o.color + '">' + IC[o.icon] + '</span>';
+    }
+    function statusBadge(s) {
+      const map = { '新規':'blue', '対応中':'amber', '初期対応済み':'purple', '1stメール':'blue', '取引開始済み':'green',
+        'アポ前':'blue', '商談中':'amber', '賃貸管理':'purple', '媒介契約':'purple', '片判':'amber', '両判（決済待）':'amber', 'クローズ済み':'green', '不成立':'red' };
+      return '<span class="badge ' + (map[s] || '') + '">' + esc(s) + '</span>';
+    }
+    function listHeadHTML(obj, countText) {
+      const o = OBJECTS[obj];
+      return '<div class="card list-head"><div class="list-head-top">' + objIcon(obj) +
+        '<div class="list-title"><small>' + esc(o.label) + '</small><h1>' + esc(o.listName) +
+        '<span class="chev">' + IC.chevD + '</span></h1><div class="list-meta">' + esc(countText) + '</div></div>' +
+        '<div class="list-actions"><button class="btn brand" data-act="new">新規</button>' +
+        '<button class="btn" data-toast="インポートはモックのため省略しています">インポート</button>' +
+        '<button class="btn" data-toast="インテリジェンスビューはモックのため省略しています">インテリジェンスビュー</button></div></div>' +
+        '<div class="list-toolbar"><div class="list-search"><span class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></span>' +
+        '<input type="search" id="listSearch" placeholder="このリストを検索…" value="' + esc(state.listQuery) + '" aria-label="このリストを検索"></div>' +
+        '<div class="toolbar-spacer"></div>' +
+        '<button class="icon-tool" data-toast="リストを更新しました" aria-label="更新"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg></button>' +
+        '<button class="icon-tool" data-toast="リストビューコントロールはモックのため省略しています" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/></svg></button>' +
+        '</div></div>';
+    }
+    function rowMenuHTML(obj, id) {
+      return '<span class="row-menu-wrap"><button class="icon-tool" data-menu="' + id + '" aria-label="行アクション" onclick="event.stopPropagation()">' + IC.chevD + '</button>' +
+        '<span class="row-menu" id="menu-' + id + '"><button data-rowact="edit" data-obj="' + obj + '" data-id="' + id + '">編集</button>' +
+        '<button data-rowact="copy" data-obj="' + obj + '" data-id="' + id + '">コピー</button>' +
+        '<button data-rowact="del" data-obj="' + obj + '" data-id="' + id + '" class="danger">削除</button></span></span>';
+    }
+    function bindListCommon(obj) {
+      const s = $('#listSearch');
+      if (s) s.addEventListener('input', () => { state.listQuery = s.value; renderListTable(obj); });
+      $$('#page [data-act="new"]').forEach(b => b.addEventListener('click', () => openNew(obj)));
+      bindRowMenus();
+    }
+    function bindRowMenus() {
+      $$('#page [data-menu]').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation();
+        const m = $('#menu-' + b.dataset.menu);
+        const was = m.classList.contains('open');
+        $$('.row-menu').forEach(x => x.classList.remove('open'));
+        if (!was) m.classList.add('open');
+      }));
+      $$('#page [data-rowact]').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation();
+        const { rowact, obj, id } = b.dataset;
+        $$('.row-menu').forEach(x => x.classList.remove('open'));
+        if (rowact === 'edit') { go('detail', obj, id); setTimeout(() => setEditing(true), 0); }
+        if (rowact === 'copy') copyRecord(obj, id);
+        if (rowact === 'del') confirmDelete(obj, id);
+      }));
+    }
+    document.addEventListener('click', () => $$('.row-menu').forEach(x => x.classList.remove('open')));
+
+    function rowMatches(obj, r, q) {
+      if (!q) return true;
+      const hay = JSON.stringify(r).toLowerCase();
+      return hay.includes(q.toLowerCase());
+    }
+
+    /* ================= list views ================= */
+    function renderList(obj) {
+      const heads = {
+        lead:    ['作成日', '反響媒体', '反響状況', '姓', '反響初回対応者', 'メール'],
+        account: ['売主名', 'メール', '電話1', 'レコードタイプ', '担当者'],
+        opp:     ['商談名', 'フェーズ', '売主名', 'レコードタイプ', '担当者'],
+        request: ['プロジェクト名', '商談', 'レコードタイプ', '所有者']
+      };
+      $('#page').innerHTML = listHeadHTML(obj, '') + '<div class="card table-wrap" id="listTableWrap"></div>';
+      bindListCommon(obj);
+      renderListTable(obj);
+    }
+    function renderListTable(obj) {
+      const rows = DB[obj].filter(r => rowMatches(obj, r, state.listQuery));
+      const wrap = $('#listTableWrap');
+      const meta = $('.list-meta');
+      if (meta) meta.textContent = rows.length + ' 個の項目 ・ 数秒前 に更新済み';
+      if (!rows.length) {
+        wrap.innerHTML = '<div class="empty-state"><div class="big">表示するレコードがありません</div>検索条件を変えるか、新規ボタンからレコードを作成してください。</div>';
+        return;
+      }
+      let body = '';
+      rows.forEach((r, i) => {
+        body += '<tr data-goto="' + obj + ':' + r.id + '"><td>' + (i + 1) + '</td>';
+        if (obj === 'lead') {
+          body += '<td>' + esc(r.created) + '</td><td>' + esc(r.media || '—') + '</td><td>' + statusBadge(r.status) + '</td>' +
+            '<td><a class="rec-link" href="#" data-link="' + obj + ':' + r.id + '">' + esc(r.sei) + '</a></td>' +
+            '<td>' + esc(r.firstResponder || '—') + '</td><td class="hide-sm">' + esc(r.email) + '</td>';
+        } else if (obj === 'account') {
+          body += '<td><a class="rec-link" href="#" data-link="' + obj + ':' + r.id + '">' + esc(r.name) + '</a></td>' +
+            '<td>' + esc(r.email) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(rtLabel(r.rt)) + '</td><td>' + esc(r.owner) + '</td>';
+        } else if (obj === 'opp') {
+          body += '<td><a class="rec-link" href="#" data-link="' + obj + ':' + r.id + '">' + esc(r.name) + '</a></td>' +
+            '<td>' + statusBadge(r.stage) + '</td>' +
+            '<td><a class="rec-link" href="#" data-link="account:' + r.sellerId + '">' + esc(sellerName(r.sellerId)) + '</a></td>' +
+            '<td>' + esc(rtLabel(r.rt)) + '</td><td>' + esc(r.owner) + '</td>';
+        } else if (obj === 'request') {
+          body += '<td><a class="rec-link" href="#" data-link="' + obj + ':' + r.id + '">' + esc(r.name) + '</a></td>' +
+            '<td><a class="rec-link" href="#" data-link="opp:' + r.oppId + '">' + esc(oppName(r.oppId)) + '</a></td>' +
+            '<td>' + esc(rtLabel(r.rt)) + '</td><td>' + esc(r.owner) + '</td>';
+        }
+        body += '<td style="text-align:right">' + rowMenuHTML(obj, r.id) + '</td></tr>';
+      });
+      const heads = {
+        lead: ['#', '作成日', '反響媒体', '反響状況', '姓', '反響初回対応者', 'メール', ''],
+        account: ['#', '売主名', 'メール', '電話1', 'レコードタイプ', '担当者', ''],
+        opp: ['#', '商談名', 'フェーズ', '売主名', 'レコードタイプ', '担当者', ''],
+        request: ['#', 'プロジェクト名', '商談', 'レコードタイプ', '所有者', '']
+      };
+      wrap.innerHTML = '<table class="slds"><thead><tr>' + heads[obj].map((h, i) => '<th class="' + (obj === 'lead' && i === 6 ? 'hide-sm' : '') + '">' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
+      $$('#listTableWrap [data-link]').forEach(a => a.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const [o, id] = a.dataset.link.split(':'); go('detail', o, id);
+      }));
+      $$('#listTableWrap [data-goto]').forEach(tr => tr.addEventListener('click', () => {
+        const [o, id] = tr.dataset.goto.split(':'); go('detail', o, id);
+      }));
+      bindRowMenus();
+    }
+
+    /* ================= home ================= */
+    function renderHome() {
+      const upcoming = allActivities().filter(x => x.act.upcoming && !x.act.done).slice(0, 5);
+      const recentHTML = state.recent.length ? state.recent.map(x =>
+        '<button class="rel-item" data-recent="' + x.obj + ':' + x.id + '">' + objIcon(x.obj, true) + '<span><span class="t">' + esc(x.name) + '</span><br><span class="s">' + esc(OBJECTS[x.obj].label) + '</span></span></button>').join('')
+        : '<p style="color:var(--text-weak)">まだレコードを開いていません。反響や商談を開くとここに表示されます。</p>';
+      const leadCount = DB.lead.length, oppCount = DB.opp.length;
+      const activeOpps = DB.opp.filter(o => o.stage !== 'クローズ済み' && o.stage !== '不成立').length;
+      const closed = DB.opp.filter(o => o.stage === 'クローズ済み').length;
+      $('#page').innerHTML =
+        '<div class="home-grid">' +
+        '<div><div class="card home-card"><h2>' + objIcon('lead', true) + '本日のサマリー</h2>' +
+          '<div class="kpi-row">' +
+          '<div class="kpi"><div class="num">' + leadCount + '</div><div class="lbl">反響（サンプル）</div></div>' +
+          '<div class="kpi"><div class="num">' + activeOpps + '</div><div class="lbl">進行中の商談</div></div>' +
+          '<div class="kpi"><div class="num">' + closed + '</div><div class="lbl">クローズ済み</div></div>' +
+          '<div class="kpi"><div class="num">' + DB.request.length + '</div><div class="lbl">依頼書</div></div>' +
+          '</div></div>' +
+        '<div class="card home-card"><h2>最近参照したデータ</h2>' + recentHTML + '</div></div>' +
+        '<div><div class="card home-card"><h2>' + objIcon('opp', true) + 'フェーズ別 商談</h2>' +
+          OPP_STAGES.map(s => { const n = DB.opp.filter(o => o.stage === s).length; const pct = oppCount ? Math.round(100 * n / oppCount) : 0;
+            return '<div class="bar-row"><span>' + esc(s) + '</span><span class="bar-track"><span class="bar-fill" style="display:block;width:' + pct + '%"></span></span><span>' + n + ' 件</span></div>'; }).join('') +
+          '</div>' +
+        '<div class="card home-card"><h2>今後 &amp; 期限切れの活動</h2>' +
+          (upcoming.length ? upcoming.map(x =>
+            '<div class="act-line"><span class="tl-icon" style="background:' + ACT_META[x.act.type].color + '">' + IC[ACT_META[x.act.type].icon] + '</span>' +
+            '<span class="tl-body"><span class="t">' + esc(x.act.title) + '</span><br><span class="s">' + esc(OBJECTS[x.obj].label) + '：' + esc(recDisplayName(x.obj, x.rec)) + '</span></span>' +
+            '<span class="due">' + esc(x.act.due) + '</span></div>').join('') : '<div class="act-empty">表示する活動がありません。</div>') +
+          '</div></div></div>';
+      $$('#page [data-recent]').forEach(b => b.addEventListener('click', () => { const [o, id] = b.dataset.recent.split(':'); go('detail', o, id); }));
+    }
+
+    /* ================= reports & dashboard ================= */
+    const REPORTS = [
+      { name:'反響媒体別レポート', desc:'反響媒体ごとの件数と対応状況', type:'media' },
+      { name:'フェーズ別商談レポート', desc:'商談フェーズごとの件数', type:'stage' },
+      { name:'レコードタイプ別 売主／買主レポート', desc:'区分売主・一棟売主・一棟買主・土地の内訳', type:'rt' }
+    ];
+    function renderReports() {
+      $('#page').innerHTML = '<div class="card list-head"><div class="list-head-top">' + objIcon('request') +
+        '<div class="list-title"><small>レポート</small><h1>すべてのレポート</h1><div class="list-meta">' + REPORTS.length + ' 個の項目</div></div></div></div>' +
+        '<div class="card table-wrap"><table class="slds"><thead><tr><th>レポート名</th><th>説明</th></tr></thead><tbody>' +
+        REPORTS.map((r, i) => '<tr data-report="' + i + '"><td><a class="rec-link" href="#">' + esc(r.name) + '</a></td><td>' + esc(r.desc) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+      $$('#page [data-report]').forEach(tr => tr.addEventListener('click', e => { e.preventDefault(); renderReportDetail(+tr.dataset.report); }));
+    }
+    function reportRows(type) {
+      const count = (arr, key) => { const m = {}; arr.forEach(x => { const k = key(x); m[k] = (m[k] || 0) + 1; }); return Object.entries(m); };
+      if (type === 'media') return count(DB.lead, l => l.media || '（なし）');
+      if (type === 'stage') return count(DB.opp, o => o.stage);
+      return count(DB.account, a => rtLabel(a.rt));
+    }
+    function renderReportDetail(idx) {
+      const r = REPORTS[idx];
+      const rows = reportRows(r.type);
+      const total = rows.reduce((a, [, n]) => a + n, 0);
+      const max = Math.max.apply(null, rows.map(([, n]) => n).concat([1]));
+      $('#page').innerHTML = '<div class="card list-head"><div class="list-head-top">' + objIcon('request') +
+        '<div class="list-title"><small>レポート</small><h1>' + esc(r.name) + '</h1><div class="list-meta">' + esc(r.desc) + ' ・ 合計 ' + total + ' 件（サンプルデータ）</div></div>' +
+        '<div class="list-actions"><button class="btn" id="backToReports">レポート一覧へ</button></div></div></div>' +
+        '<div class="card" style="padding:1rem"><table class="slds"><thead><tr><th>グループ</th><th>件数</th><th style="width:45%">割合</th></tr></thead><tbody>' +
+        rows.map(([k, n]) => '<tr><td>' + esc(k) + '</td><td>' + n + '</td><td><span class="bar-track" style="display:block"><span class="bar-fill" style="display:block;width:' + Math.round(100 * n / max) + '%"></span></span></td></tr>').join('') +
+        '</tbody></table></div>';
+      $('#backToReports').addEventListener('click', () => go('reports'));
+    }
+    function renderDashboard() {
+      const media = reportRows('media');
+      const stages = reportRows('stage');
+      const maxM = Math.max.apply(null, media.map(([, n]) => n).concat([1]));
+      const maxS = Math.max.apply(null, stages.map(([, n]) => n).concat([1]));
+      const bars = (rows, max, cls) => rows.map(([k, n]) => '<div class="bar-row"><span>' + esc(k) + '</span><span class="bar-track"><span class="bar-fill ' + (cls || '') + '" style="display:block;width:' + Math.round(100 * n / max) + '%"></span></span><span>' + n + ' 件</span></div>').join('');
+      $('#page').innerHTML = '<div class="card list-head"><div class="list-head-top">' + objIcon('opp') +
+        '<div class="list-title"><small>ダッシュボード</small><h1>営業ダッシュボード</h1><div class="list-meta">サンプルデータで集計しています</div></div></div></div>' +
+        '<div class="home-grid">' +
+        '<div class="card home-card"><h2>反響媒体別 件数</h2>' + bars(media, maxM) + '</div>' +
+        '<div class="card home-card"><h2>フェーズ別 商談</h2>' + bars(stages, maxS, 'amber') + '</div>' +
+        '<div class="card home-card"><h2>レコードタイプ別 売主／買主</h2>' + bars(reportRows('rt'), 4, 'green') + '</div>' +
+        '</div>';
+    }
+</script>
+
+<script>
+    'use strict';
+    /* ================= detail building blocks ================= */
+    const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:.95rem;height:.95rem"><path d="M7 3L3 7l4 4M3 7h13M17 13l4 4-4 4M21 17H8"/></svg>';
+    function F(label, fkey, value, opts) {
+      opts = opts || {};
+      let inner;
+      if (state.editing && !opts.lock && !opts.rt) {
+        if (opts.select) inner = '<select data-fkey="' + fkey + '">' + opts.select.map(o => '<option value="' + esc(o) + '"' + (o === value ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+        else if (opts.textarea) inner = '<textarea data-fkey="' + fkey + '">' + esc(value) + '</textarea>';
+        else inner = '<input data-fkey="' + fkey + '" value="' + esc(value) + '">';
+      } else if (opts.rt) {
+        inner = '<span style="font-weight:600">' + esc(rtLabel(value)) + '</span> ' +
+          '<button class="icon-tool" data-rtchange title="レコードタイプを変更" style="width:1.7rem;height:1.7rem;vertical-align:-7px">' + SWAP_SVG + '</button>';
+      } else if (opts.link) {
+        inner = value ? '<a class="plain-link" href="#" data-golink="' + opts.link + '">' + esc(value) + '</a>' : '<span style="color:var(--text-faint)">—</span>';
+      } else {
+        inner = value ? esc(value) : '<span style="color:var(--text-faint)">—</span>';
+      }
+      return '<div class="field"><label>' + esc(label) + (state.editing && !opts.lock ? '' : ' ' + IC.pencil) + '</label><div class="val">' + inner + '</div></div>';
+    }
+    function sectionHTML(sec, objKey, rec) {
+      const v = vals(objKey, rec);
+      return '<div class="card section-card"><button class="section-head" data-sectoggle><span class="chev">' + IC.chevD + '</span>' + esc(sec.title) + '</button>' +
+        '<div class="section-body"><div class="field-grid">' +
+        sec.fields.map(([label, key]) => F(label, 'v.' + key, v[key], key === 'biko' ? { textarea: true } : {})).join('') +
+        '</div></div></div>';
+    }
+    function bindSections() {
+      $$('#page [data-sectoggle]').forEach(b => b.addEventListener('click', () => b.closest('.section-card').classList.toggle('closed')));
+      $$('#page [data-golink]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const [o, id] = a.dataset.golink.split(':'); go('detail', o, id); }));
+      $$('#page [data-rtchange]').forEach(b => b.addEventListener('click', () => openRtModal(state.obj, findRec(state.obj, state.id))));
+    }
+    function pathHTML(stages, current, markLabel) {
+      const idx = stages.indexOf(current);
+      const items = stages.map((s, i) => {
+        const cls = idx < 0 ? 'future' : (i < idx ? 'done' : (i === idx ? 'current' : 'future'));
+        const label = (idx >= 0 && i < idx) ? '✓' : s;
+        return '<li class="' + cls + '"><button data-stage="' + esc(s) + '" title="' + esc(s) + '">' + esc(label) + '</button></li>';
+      }).join('');
+      return '<div class="card path-card"><div class="path-wrap"><ol class="path">' + items + '</ol>' +
+        (markLabel && idx >= 0 ? '<button class="btn brand path-mark" id="pathMark">' + IC.check + ' ' + esc(markLabel) + '</button>' : '') + '</div></div>';
+    }
+    function bindPath(objKey, rec, field, stages) {
+      $$('#page [data-stage]').forEach(b => b.addEventListener('click', () => setStage(objKey, rec, field, b.dataset.stage)));
+      const m = $('#pathMark');
+      if (m) m.addEventListener('click', () => {
+        const idx = stages.indexOf(rec[field]);
+        if (idx < stages.length - 1) setStage(objKey, rec, field, stages[idx + 1]);
+        else toast('すでに最終フェーズです', '', true);
+      });
+    }
+    function setStage(objKey, rec, field, stage) {
+      const from = rec[field];
+      if (from === stage) return;
+      rec[field] = stage;
+      rec.history = rec.history || [];
+      rec.history.unshift({ date:'2026/12/14', field: objKey === 'lead' ? '反響状況' : 'フェーズ', from, to: stage, by:'若林' });
+      render();
+      toast(objKey === 'lead' ? '反響状況を更新しました' : 'フェーズを更新しました', '「' + from + '」→「' + stage + '」');
+    }
+    function rtSelectHTML(rec) {
+      return '<div class="rt-control"><label for="rtSelect">レコードタイプ</label>' +
+        '<select class="rt-select" id="rtSelect">' + RT_LIST.map(r => '<option value="' + r.id + '"' + (r.id === rec.rt ? ' selected' : '') + '>' + esc(r.label) + '</option>').join('') + '</select></div>';
+    }
+    function highlightHTML(objKey, rec, compactFields, actionsHTML) {
+      const o = OBJECTS[objKey];
+      const title = recDisplayName(objKey, rec);
+      const acts = state.editing
+        ? '<button class="btn" id="editCancel">キャンセル</button><button class="btn brand" id="editSave">保存</button>'
+        : actionsHTML;
+      return '<div class="card highlight"><div class="highlight-top">' + objIcon(objKey) +
+        '<div><div class="obj-label">' + esc(o.label) + '</div><h1>' + esc(title) + '</h1></div>' +
+        '<div class="highlight-actions">' + acts + '</div></div>' +
+        '<div class="compact-grid">' + compactFields + '</div></div>';
+    }
+    function compactField(label, valueHTML) { return '<div class="compact-field"><label>' + esc(label) + '</label><div class="val">' + valueHTML + '</div></div>'; }
+    function followBtn(rec) {
+      return '<button class="btn" data-follow>' + (rec.following ? '✓ フォロー中' : '＋ フォローする') + '</button>';
+    }
+    function bindHighlightCommon(rec) {
+      const f = $('[data-follow]');
+      if (f) f.addEventListener('click', () => { rec.following = !rec.following; f.innerHTML = rec.following ? '✓ フォロー中' : '＋ フォローする'; toast(rec.following ? 'フォローしました' : 'フォローを解除しました', recDisplayName(state.obj, rec), !rec.following); });
+      $$('#page [data-edit]').forEach(b => b.addEventListener('click', () => setEditing(true)));
+      $$('#page [data-del]').forEach(b => b.addEventListener('click', () => confirmDelete(state.obj, state.id)));
+      $$('#page [data-copy]').forEach(b => b.addEventListener('click', () => copyRecord(state.obj, state.id)));
+      const c = $('#editCancel'); if (c) c.addEventListener('click', () => setEditing(false));
+      const s = $('#editSave'); if (s) s.addEventListener('click', saveEdit);
+      const rts = $('#rtSelect');
+      if (rts) rts.addEventListener('change', () => changeRecordType(state.obj, state.id, rts.value));
+    }
+    function setEditing(on) { state.editing = on; render(); if (on) { const i = $('#page .field input'); if (i) i.focus(); } }
+    function saveEdit() {
+      const rec = findRec(state.obj, state.id);
+      $$('#page [data-fkey]').forEach(inp => {
+        const k = inp.dataset.fkey;
+        if (k === 'sellerByName') { const a = DB.account.find(x => x.name === inp.value); if (a) rec.sellerId = a.id; }
+        else if (k.indexOf('v.') === 0) { rec.v = rec.v || {}; rec.v[k.slice(2)] = inp.value; }
+        else rec[k] = inp.value;
+      });
+      state.editing = false;
+      render();
+      toast('レコードを保存しました', recDisplayName(state.obj, rec));
+    }
+    function changeRecordType(objKey, id, newRt) {
+      const rec = findRec(objKey, id);
+      if (!rec || rec.rt === newRt) return;
+      const from = rtLabel(rec.rt);
+      rec.rt = newRt;
+      rec.history = rec.history || [];
+      rec.history.unshift({ date:'2026/12/14', field:'レコードタイプ', from, to: rtLabel(newRt), by:'若林' });
+      render();
+      $$('#page .section-card').forEach(c => c.classList.add('flash'));
+      const sec = $('#rtSections'); if (sec) sec.scrollIntoView({ block:'nearest', behavior:'smooth' });
+      toast('レコードタイプを変更しました', '「' + from + '」→「' + rtLabel(newRt) + '」 ページレイアウトが切り替わりました');
+    }
+
+    /* ================= activity panel ================= */
+    function actIcon(type) { const m = ACT_META[type]; return '<span class="tl-icon" style="background:' + m.color + '">' + IC[m.icon] + '</span>'; }
+    function actLineHTML(objKey, rec, a) {
+      return '<div class="act-line">' + actIcon(a.type) +
+        '<button class="done-btn' + (a.done ? ' done' : '') + '" data-actdone="' + a.id + '" aria-label="完了としてマーク">' + IC.check + '</button>' +
+        '<span class="tl-body"><span class="t">' + esc(a.title) + '</span>' + (a.note ? '<br><span class="s">' + esc(a.note) + '</span>' : '') + '</span>' +
+        '<span class="due' + (a.upcoming && !a.done ? ' overdue' : '') + '">' + esc(a.due) + '</span></div>';
+    }
+    function activityPanelHTML(objKey, rec) {
+      const acts = seedActivities(objKey, rec);
+      const upcoming = acts.filter(a => a.upcoming);
+      const past = acts.filter(a => !a.upcoming);
+      const btn = (type, color, icon, label) => '<button class="act-btn" data-actnew="' + type + '"><span class="ab-ic" style="background:' + color + '">' + IC[icon] + '</span>' + label + '</button>';
+      return '<div class="card act-panel"><div class="tabs-bar"><button class="tab-btn active">活動</button><button class="tab-btn" data-chatter>Chatter</button></div>' +
+        '<div class="act-body" id="actBody">' +
+        '<div class="act-btns">' + btn('log', '#06a59a', 'phone', '活動の記録') + btn('todo', '#2e844a', 'todo', '新規ToDo') + btn('event', '#9050e9', 'event', '新規行動') + btn('email', '#747474', 'mail', 'メール') + '</div>' +
+        '<div class="act-filter">条件: 常時 ・ すべての活動 ・ すべての種別</div>' +
+        '<div class="act-sec-head">今後 &amp; 期限切れ</div>' +
+        (upcoming.length ? upcoming.map(a => actLineHTML(objKey, rec, a)).join('') : '<div class="act-empty">表示する活動がありません。<br>メール送信や ToDo のスケジュールなどを行ってください。</div>') +
+        '<div class="act-sec-head">12月・2026<span class="right">今月</span></div>' +
+        (past.length ? past.map(a => actLineHTML(objKey, rec, a)).join('') : '<div class="act-empty">これ以上読み込む過去の活動はありません。</div>') +
+        '</div></div>';
+    }
+    function bindActivityPanel(objKey, rec) {
+      $$('#page [data-actnew]').forEach(b => b.addEventListener('click', () => openActivityForm(objKey, rec, b.dataset.actnew)));
+      $$('#page [data-actdone]').forEach(b => b.addEventListener('click', () => {
+        const acts = seedActivities(objKey, rec);
+        const a = acts.find(x => x.id === b.dataset.actdone);
+        if (a) { a.done = !a.done; if (a.done && a.upcoming) { a.upcoming = false; } render(); toast(a.done ? '活動を完了しました' : '活動を未完了に戻しました', a.title, !a.done); }
+      }));
+      const ch = $('[data-chatter]');
+      if (ch) ch.addEventListener('click', () => toast('Chatter はモックのため省略しています', '', true));
+    }
+    function dupNoteHTML(text) {
+      return '<div class="card dup-note"><span class="dn-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0 2c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5z"/></svg></span>' + esc(text) + '</div>';
+    }
+    function tabsBarHTML(tabs) {
+      return '<div class="tabs-bar">' + tabs.map(t => '<button class="tab-btn' + (state.tab === t ? ' active' : '') + '" data-tab="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>';
+    }
+    function bindTabs() { $$('#page [data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); })); }
+</script>
+
+<script>
+    'use strict';
+    /* ================= tab contents ================= */
+    function filesTabHTML(objKey, rec) {
+      const files = objKey === 'request'
+        ? [{ name:'登記簿謄本_' + rec.tohon + '（サンプル）.pdf', date:'2026/12/08', size:'1.2 MB' }, { name:'図面資料（サンプル）.pdf', date:'2026/12/08', size:'860 KB' }]
+        : [{ name:'物件資料（サンプル）.pdf', date:'2026/12/05', size:'940 KB' }, { name:'査定書（サンプル）.pdf', date:'2026/12/01', size:'512 KB' }];
+      return '<div style="padding:.4rem 0">' + files.map(f =>
+        '<div class="file-row"><span class="file-ic">PDF</span><span class="tl-body"><a class="plain-link" href="#" data-file>' + esc(f.name) + '</a><br><span class="s">' + esc(f.date) + ' ・ ' + esc(f.size) + '</span></span></div>').join('') +
+        '<div style="margin-top:.8rem"><button class="btn" data-toast="ファイルのアップロードはモックのため省略しています">ファイルをアップロード</button></div></div>';
+    }
+    function historyTabHTML(rec, onlyField) {
+      const seed = [{ date:'2026/12/01', field:'レコード作成', from:'—', to:'作成済み', by: rec.owner || '若林' }];
+      const rows = (rec.history || []).filter(h => !onlyField || h.field === onlyField).concat(seed);
+      return '<table class="hist-table"><thead><tr><th>日時</th><th>項目</th><th>変更前</th><th>変更後</th><th>変更者</th></tr></thead><tbody>' +
+        rows.map(h => '<tr><td>' + esc(h.date) + '</td><td>' + esc(h.field) + '</td><td>' + esc(h.from) + '</td><td>' + esc(h.to) + '</td><td>' + esc(h.by) + '</td></tr>').join('') +
+        '</tbody></table>';
+    }
+    function requestsTabHTML(objKey, rec) {
+      const list = DB.request.filter(r => objKey === 'account' ? r.sellerId === rec.id : r.oppId === rec.id);
+      return '<div style="padding:.4rem 0">' +
+        (list.length ? list.map(r => '<button class="rel-item" data-goreq="' + r.id + '">' + objIcon('request', true) + '<span><span class="t">' + esc(r.name) + '</span><br><span class="s">レコードタイプ: ' + esc(rtLabel(r.rt)) + ' ・ 所有者: ' + esc(r.owner) + '</span></span></button>').join('') : '<div class="act-empty">関連する依頼書はありません。</div>') +
+        '<div style="margin-top:.8rem"><button class="btn" id="newLinkedReq">新規 依頼書</button></div></div>';
+    }
+    function contactsTabHTML(rec) {
+      return '<div style="padding:.4rem 0"><div class="file-row"><span class="tl-icon" style="background:#a094ed">' + IC.person + '</span>' +
+        '<span class="tl-body"><span class="t">' + esc(rec.name) + '</span><br><span class="s">役割: 売主／買主本人 ・ 電話: ' + esc(rec.phone) + ' ・ メール: ' + esc(rec.email) + '</span></span></div>' +
+        '<div style="margin-top:.8rem"><button class="btn" data-toast="取引先責任者の追加はモックのため省略しています">新規 取引先責任者</button></div></div>';
+    }
+    function tabBodyHTML(objKey, rec) {
+      if (state.tab === '詳細') return null;
+      if (state.tab === 'ファイル') return filesTabHTML(objKey, rec);
+      if (state.tab === '履歴') return historyTabHTML(rec);
+      if (state.tab === 'フェーズ履歴') return historyTabHTML(rec, 'フェーズ');
+      if (state.tab === '依頼書') return requestsTabHTML(objKey, rec);
+      if (state.tab === '取引先責任者') return contactsTabHTML(rec);
+      if (state.tab === '契約') return '<div class="act-empty">関連する契約はありません。<br><br><button class="btn" data-toast="契約の作成はモックのため省略しています">新規 契約</button></div>';
+      return '';
+    }
+    function bindTabBody(objKey, rec) {
+      $$('#page [data-file]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); toast('ファイルプレビューはモックのため省略しています', a.textContent, true); }));
+      $$('#page [data-goreq]').forEach(b => b.addEventListener('click', () => go('detail', 'request', b.dataset.goreq)));
+      const nr = $('#newLinkedReq');
+      if (nr) nr.addEventListener('click', () => openNew('request', objKey === 'account' ? { sellerId: rec.id } : { oppId: rec.id, sellerId: rec.sellerId }));
+    }
+    function detailShell(objKey, rec, tabs, mainSectionsHTML, sideHTML) {
+      const body = state.tab === '詳細' ? mainSectionsHTML : '<div class="card"><div class="tab-body">' + tabBodyHTML(objKey, rec) + '</div></div>';
+      const main = state.tab === '詳細'
+        ? '<div class="card" style="margin-bottom:.75rem">' + tabsBarHTML(tabs) + '<div class="tab-body" style="padding-bottom:.2rem">' + mainSectionsHTML + '</div></div>'
+        : '<div class="card" style="margin-bottom:.75rem">' + tabsBarHTML(tabs) + '<div class="tab-body">' + tabBodyHTML(objKey, rec) + '</div></div>';
+      return '<div class="detail-grid"><div>' + main + '</div><div>' + sideHTML + '</div></div>';
+    }
+
+    /* ================= lead detail ================= */
+    function renderLeadDetail(rec) {
+      const compact =
+        compactField('反響状況', esc(rec.status)) +
+        compactField('反響媒体', esc(rec.media || '—')) +
+        compactField('反響初回対応者', esc(rec.firstResponder || '—')) +
+        compactField('作成日', esc(rec.created));
+      const actions = followBtn(rec) + '<span class="btn-group"><button class="btn" data-edit>編集</button><button class="btn" data-del>削除</button><button class="btn" data-toast="所有者の変更はモックのため省略しています">所有者を変更</button></span>';
+      const sections =
+        '<div class="field-grid">' +
+        F('名前', 'sei', rec.sei + ' ' + (rec.mei || ''), { lock: true }) +
+        F('反響レコードタイプ', 'rt', rec.rt, { lock: true }) +
+        F('フリガナ', 'kana', rec.kana) +
+        F('反響日時', 'created', rec.created) +
+        F('年齢（歳）', 'age', rec.age) +
+        F('反響 所有者', 'owner', rec.owner, { select: STAFF }) +
+        F('住所', 'addr', rec.addr) +
+        F('反響初回対応者', 'firstResponder', rec.firstResponder, { select: [''].concat(STAFF) }) +
+        F('電話', 'phone', rec.phone) +
+        F('反響媒体', 'media', rec.media, { select: MEDIAS }) +
+        F('電話2', 'phone2', rec.phone2) +
+        F('反響状況', 'status', rec.status, { select: LEAD_STAGES }) +
+        F('メール', 'email', rec.email) +
+        '</div>';
+      $('#page').innerHTML =
+        highlightHTML('lead', rec, compact, actions) +
+        pathHTML(LEAD_STAGES, rec.status, '反響 状況を完了としてマーク') +
+        detailShell('lead', rec, ['詳細', 'ファイル', '履歴'], sections,
+          dupNoteHTML('この反響の潜在的な重複はありません。') + activityPanelHTML('lead', rec));
+      bindHighlightCommon(rec); bindPath('lead', rec, 'status', LEAD_STAGES); bindTabs(); bindSections(); bindActivityPanel('lead', rec); bindTabBody('lead', rec);
+    }
+
+    /* ================= account （売主／買主） detail ================= */
+    function renderAccountDetail(rec) {
+      const compact =
+        compactField('電話番号', esc(rec.phone || '—')) +
+        compactField('メール', esc(rec.email || '—')) +
+        compactField('売主 所有者', esc(rec.owner)) +
+        compactField('レコードタイプ', rtSelectHTML(rec));
+      const actions = followBtn(rec) + '<span class="btn-group"><button class="btn" data-toast="ケースの作成はモックのため省略しています">新規ケース</button><button class="btn" data-toast="所有者の変更はモックのため省略しています">所有者を変更</button><button class="btn" data-edit>編集</button></span>';
+      const base =
+        '<div class="card section-card"><button class="section-head" data-sectoggle><span class="chev">' + IC.chevD + '</span>売主情報</button><div class="section-body"><div class="field-grid">' +
+        F('売主名', 'name', rec.name) +
+        F('売主レコードタイプ', 'rt', rec.rt, { rt: true }) +
+        F('フリガナ', 'kana', rec.kana) +
+        F('反響日時', 'hankyoDate', rec.hankyoDate) +
+        F('年齢（歳）', 'age', rec.age) +
+        F('売主 所有者', 'owner', rec.owner, { select: STAFF }) +
+        F('住所', 'addr', rec.addr) +
+        F('反響媒体名', 'media', rec.media, { select: MEDIAS }) +
+        F('電話1', 'phone', rec.phone) +
+        F('電話2', 'phone2', rec.phone2) +
+        F('メール', 'email', rec.email) +
+        '</div></div></div>';
+      const rtSections = '<div id="rtSections">' + (RT_LAYOUTS[rec.rt] || []).map(s => sectionHTML(s, 'account', rec)).join('') + '</div>';
+      const opps = DB.opp.filter(o => o.sellerId === rec.id);
+      const relOpp = '<div class="card side-card"><h3>' + objIcon('opp', true) + ' 商談 (' + opps.length + ')<span style="margin-left:auto"><button class="btn" id="newLinkedOpp">新規</button></span></h3>' +
+        (opps.length ? opps.map(o => '<button class="rel-item" data-goopp="' + o.id + '"><span><span class="t">' + esc(o.name) + '</span><br><span class="s">フェーズ: ' + esc(o.stage) + ' ・ 完了予定日: ' + esc(o.closeDate || '—') + '</span></span></button>').join('') : '<div class="act-empty">関連する商談はありません。</div>') + '</div>';
+      $('#page').innerHTML =
+        highlightHTML('account', rec, compact, actions) +
+        detailShell('account', rec, ['詳細', '依頼書', 'ファイル', '取引先責任者', '履歴'], base + rtSections,
+          dupNoteHTML('この売主の潜在的な重複はありません。') + relOpp + activityPanelHTML('account', rec));
+      bindHighlightCommon(rec); bindTabs(); bindSections(); bindActivityPanel('account', rec); bindTabBody('account', rec);
+      $$('#page [data-goopp]').forEach(b => b.addEventListener('click', () => go('detail', 'opp', b.dataset.goopp)));
+      const no = $('#newLinkedOpp'); if (no) no.addEventListener('click', () => openNew('opp', { sellerId: rec.id }));
+    }
+
+    /* ================= opportunity detail ================= */
+    function renderOppDetail(rec) {
+      const v = vals('opp', rec);
+      const compact =
+        compactField('売主名', '<a class="plain-link" href="#" data-golink="account:' + rec.sellerId + '">' + esc(sellerName(rec.sellerId)) + '</a>') +
+        compactField('フェーズ', esc(rec.stage)) +
+        compactField('完了予定日', esc(rec.closeDate || '—')) +
+        compactField('レコードタイプ', rtSelectHTML(rec));
+      const actions = followBtn(rec) + '<span class="btn-group"><button class="btn" data-edit>編集</button><button class="btn" data-del>削除</button><button class="btn" data-copy>コピー</button></span>';
+      const reqCount = DB.request.filter(r => r.oppId === rec.id).length;
+      const relLinks = '<div class="card rel-links">' +
+        [['依頼書', reqCount, '#4a90d9', 'request'], ['契約', 0, '#f25c19', null], ['フェーズ履歴', (rec.history || []).filter(h => h.field === 'フェーズ').length + 1, '#9050e9', 'stagehist'], ['ファイル', 1, '#747474', 'file'], ['商談チーム', 1, '#06a59a', null], ['取引先責任者の役割', 1, '#7f7de0', null]]
+        .map(([label, n, color, act]) => '<button data-rel="' + (act || '') + '"><span class="rl-ic" style="background:' + color + '">' + IC.request + '</span>' + label + ' (' + n + ')</button>').join('') + '</div>';
+      const base =
+        '<div class="card section-card"><button class="section-head" data-sectoggle><span class="chev">' + IC.chevD + '</span>商談情報</button><div class="section-body"><div class="field-grid">' +
+        F('商談名', 'name', rec.name) +
+        F('商談レコードタイプ', 'rt', rec.rt, { rt: true }) +
+        F('売主名', 'sellerByName', sellerName(rec.sellerId), { select: DB.account.map(a => a.name) }) +
+        F('商談 所有者', 'owner', rec.owner, { select: STAFF }) +
+        F('オーナー様 勤務先', 'v.ownerWork', v.ownerWork || '') +
+        F('反響日', 'hankyoDate', rec.hankyoDate) +
+        F('アポイント日', 'v.appoDate', v.appoDate || '') +
+        F('完了予定日', 'closeDate', rec.closeDate) +
+        F('媒介契約取得日', 'baikaiDate', rec.baikaiDate) +
+        F('フェーズ', 'stage', rec.stage, { select: OPP_STAGES.concat(['不成立']) }) +
+        F('媒介更新予定日', 'baikaiRenew', rec.baikaiRenew) +
+        '</div></div></div>';
+      const rtSections = '<div id="rtSections">' + (RT_LAYOUTS[rec.rt] || []).map(s => sectionHTML(s, 'opp', rec)).join('') + '</div>';
+      $('#page').innerHTML =
+        highlightHTML('opp', rec, compact, actions) +
+        pathHTML(OPP_STAGES, rec.stage, 'フェーズを完了としてマーク') +
+        relLinks +
+        detailShell('opp', rec, ['詳細', '依頼書', '契約', 'フェーズ履歴', 'ファイル', '履歴'], base + rtSections,
+          activityPanelHTML('opp', rec));
+      bindHighlightCommon(rec); bindPath('opp', rec, 'stage', OPP_STAGES); bindTabs(); bindSections(); bindActivityPanel('opp', rec); bindTabBody('opp', rec);
+      $$('#page [data-rel]').forEach(b => b.addEventListener('click', () => {
+        const act = b.dataset.rel;
+        if (act === 'request') { state.tab = '依頼書'; render(); }
+        else if (act === 'stagehist') { state.tab = 'フェーズ履歴'; render(); }
+        else if (act === 'file') { state.tab = 'ファイル'; render(); }
+        else toast('この関連リストはモックのため省略しています', '', true);
+      }));
+    }
+
+    /* ================= request （依頼書） detail ================= */
+    function renderRequestDetail(rec) {
+      const compact =
+        compactField('商談', '<a class="plain-link" href="#" data-golink="opp:' + rec.oppId + '">' + esc(oppName(rec.oppId)) + '</a>') +
+        compactField('所有者', esc(rec.owner)) +
+        compactField('レコードタイプ', rtSelectHTML(rec)) +
+        compactField('謄本ファイル', esc(rec.tohon));
+      const actions = followBtn(rec) + '<span class="btn-group"><button class="btn" data-edit>編集</button><button class="btn" data-toast="取引先責任者の追加はモックのため省略しています">新規取引先責任者</button><button class="btn" data-del>削除</button><button class="btn" data-copy>コピー</button></span>';
+      const base =
+        '<div class="field-grid" style="margin-bottom:.6rem">' +
+        F('プロジェクト名', 'name', rec.name) +
+        F('所有者', 'owner', rec.owner, { select: STAFF }) +
+        F('商談', 'name2', oppName(rec.oppId), { lock: true, link: 'opp:' + rec.oppId }) +
+        F('売主', 'name3', sellerName(rec.sellerId), { lock: true, link: 'account:' + rec.sellerId }) +
+        F('レコードタイプ', 'rt', rec.rt, { rt: true }) +
+        F('謄本ファイル', 'tohon', rec.tohon) +
+        '</div>';
+      const rtSections = '<div id="rtSections">' + (REQ_LAYOUTS[rec.rt] || []).map(s => sectionHTML(s, 'request', rec)).join('') + '</div>';
+      $('#page').innerHTML =
+        highlightHTML('request', rec, compact, actions) +
+        detailShell('request', rec, ['詳細', 'ファイル'], base + rtSections, activityPanelHTML('request', rec));
+      bindHighlightCommon(rec); bindTabs(); bindSections(); bindActivityPanel('request', rec); bindTabBody('request', rec);
+    }
+
+    function renderDetail() {
+      const rec = findRec(state.obj, state.id);
+      if (!rec) { go('list', state.obj); return; }
+      if (state.obj === 'lead') renderLeadDetail(rec);
+      else if (state.obj === 'account') renderAccountDetail(rec);
+      else if (state.obj === 'opp') renderOppDetail(rec);
+      else if (state.obj === 'request') renderRequestDetail(rec);
+    }
+    function render() {
+      renderNav();
+      if (state.view === 'home') renderHome();
+      else if (state.view === 'list') renderList(state.obj);
+      else if (state.view === 'detail') renderDetail();
+      else if (state.view === 'reports') renderReports();
+      else if (state.view === 'dashboard') renderDashboard();
+      bindStaticToasts();
+    }
+    function bindStaticToasts() {
+      $$('#page [data-toast], .utility-bar [data-toast], .header-actions [data-toast]').forEach(b => {
+        if (b.dataset.bound) return; b.dataset.bound = '1';
+        b.addEventListener('click', () => toast(b.dataset.toast, '', true));
+      });
+    }
+</script>
+
+<script>
+    'use strict';
+    /* ================= modal helpers ================= */
+    const backdrop = $('#modalBackdrop');
+    function openModal(title, bodyHTML, footerHTML) {
+      $('#modalTitle').textContent = title;
+      $('#modalBody').innerHTML = bodyHTML;
+      $('#modalFooter').innerHTML = footerHTML;
+      backdrop.classList.add('open');
+    }
+    function closeModal() { backdrop.classList.remove('open'); }
+    $('#modalClose').addEventListener('click', closeModal);
+    backdrop.addEventListener('click', e => { if (e.target === backdrop) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); $('#launcherPop').classList.remove('open'); $('#utilPanel').classList.remove('open'); $('#searchResults').classList.remove('open'); } });
+
+    /* ================= record type change modal ================= */
+    function openRtModal(objKey, rec) {
+      if (!rec) return;
+      const body = '<p class="form-note">レコードタイプを変更すると、このレコードのページレイアウト（表示される項目セクション）が切り替わります。</p>' +
+        RT_LIST.map(r => '<label class="rt-option"><input type="radio" name="rtpick" value="' + r.id + '"' + (r.id === rec.rt ? ' checked' : '') + '><span><span class="rt-name">' + esc(r.label) + '</span><br><span class="rt-desc">' + esc(r.desc) + '</span></span></label>').join('');
+      openModal('レコードタイプを変更', body,
+        '<button class="btn" id="mCancel">キャンセル</button><button class="btn brand" id="mSave">保存</button>');
+      $('#mCancel').addEventListener('click', closeModal);
+      $('#mSave').addEventListener('click', () => {
+        const sel = $('input[name="rtpick"]:checked');
+        closeModal();
+        if (sel) changeRecordType(objKey, rec.id, sel.value);
+      });
+    }
+
+    /* ================= new record ================= */
+    function openNew(objKey, preset) {
+      preset = preset || {};
+      const o = OBJECTS[objKey];
+      const hasRt = objKey !== 'lead';
+      if (hasRt) {
+        const body = '<p class="form-note">レコードタイプを選択してください。選択したタイプに応じて、詳細画面のページレイアウト（項目セクション）が決まります。</p>' +
+          RT_LIST.map((r, i) => '<label class="rt-option"><input type="radio" name="newrt" value="' + r.id + '"' + (i === 0 ? ' checked' : '') + '><span><span class="rt-name">' + esc(r.label) + '</span><br><span class="rt-desc">' + esc(r.desc) + '</span></span></label>').join('');
+        openModal('新規 ' + o.label, body,
+          '<button class="btn" id="mCancel">キャンセル</button><button class="btn brand" id="mNext">次へ</button>');
+        $('#mCancel').addEventListener('click', closeModal);
+        $('#mNext').addEventListener('click', () => {
+          const sel = $('input[name="newrt"]:checked');
+          openNewForm(objKey, sel ? sel.value : 'kubun', preset);
+        });
+      } else {
+        openNewForm(objKey, null, preset);
+      }
+    }
+    function formField(label, key, value, opts) {
+      opts = opts || {};
+      const req = opts.req ? ' <span class="req">*</span>' : '';
+      let input;
+      if (opts.select) input = '<select id="nf-' + key + '">' + opts.select.map(x => '<option value="' + esc(x.v != null ? x.v : x) + '"' + ((x.v != null ? x.v : x) === value ? ' selected' : '') + '>' + esc(x.t != null ? x.t : x) + '</option>').join('') + '</select>';
+      else if (opts.textarea) input = '<textarea id="nf-' + key + '">' + esc(value || '') + '</textarea>';
+      else input = '<input id="nf-' + key + '" value="' + esc(value || '') + '" placeholder="' + esc(opts.ph || '') + '">';
+      return '<div class="form-field' + (opts.full ? ' full' : '') + '"><label>' + esc(label) + req + '</label>' + input + '</div>';
+    }
+    function openNewForm(objKey, rt, preset) {
+      const o = OBJECTS[objKey];
+      let fields = '';
+      if (objKey === 'lead') {
+        fields = formField('姓', 'sei', '', { req: true, ph: '例: 山田' }) + formField('名', 'mei', '', { ph: '例: 太郎' }) +
+          formField('反響媒体', 'media', '楽待', { select: MEDIAS }) + formField('反響状況', 'status', '新規', { select: LEAD_STAGES }) +
+          formField('電話', 'phone', '', { ph: '090-0000-0000' }) + formField('メール', 'email', '', { ph: 'sample@example.co.jp' });
+      } else if (objKey === 'account') {
+        fields = formField('売主名', 'name', '', { req: true, ph: '例: 山田 太郎', full: true }) +
+          formField('フリガナ', 'kana', '') + formField('年齢（歳）', 'age', '') +
+          formField('電話1', 'phone', '', { ph: '090-0000-0000' }) + formField('メール', 'email', '', { ph: 'sample@example.co.jp' }) +
+          formField('住所', 'addr', '', { full: true }) +
+          formField('反響媒体名', 'media', '楽待', { select: MEDIAS }) + formField('担当者', 'owner', '若林', { select: STAFF });
+      } else if (objKey === 'opp') {
+        fields = formField('商談名', 'name', '', { req: true, ph: '例: サンプルレジデンス代田橋105', full: true }) +
+          formField('売主名', 'sellerId', preset.sellerId || DB.account[0].id, { select: DB.account.map(a => ({ v: a.id, t: a.name })) }) +
+          formField('フェーズ', 'stage', 'アポ前', { select: OPP_STAGES }) +
+          formField('完了予定日', 'closeDate', '2027/01/31') + formField('担当者', 'owner', '若林', { select: STAFF });
+      } else if (objKey === 'request') {
+        fields = formField('プロジェクト名', 'name', '', { req: true, ph: '例: サンプルレジデンス代田橋105', full: true }) +
+          formField('商談', 'oppId', preset.oppId || DB.opp[0].id, { select: DB.opp.map(x => ({ v: x.id, t: x.name })) }) +
+          formField('謄本ファイル', 'tohon', '2026.12') + formField('所有者', 'owner', '若林', { select: STAFF });
+      }
+      const rtNote = rt ? '<p class="form-note">レコードタイプ: <strong>' + esc(rtLabel(rt)) + '</strong> — 作成後、詳細画面でいつでも切り替えてレイアウトを確認できます。</p>' : '';
+      openModal('新規 ' + o.label, rtNote + '<div class="form-grid">' + fields + '</div>',
+        '<button class="btn" id="mCancel">キャンセル</button><button class="btn brand" id="mCreate">保存</button>');
+      $('#mCancel').addEventListener('click', closeModal);
+      $('#mCreate').addEventListener('click', () => {
+        const get = k => { const el = $('#nf-' + k); return el ? el.value.trim() : ''; };
+        let rec;
+        if (objKey === 'lead') {
+          if (!get('sei')) { toast('姓を入力してください', '', true); return; }
+          rec = { id: uid('L'), sei: get('sei'), mei: get('mei'), kana: '', age: '', addr: '', phone: get('phone'), phone2: '', email: get('email'), rt: '区分', created: '2026/12/14 18:45', media: get('media'), status: get('status'), owner: '若林', firstResponder: '', history: [] };
+        } else if (objKey === 'account') {
+          if (!get('name')) { toast('売主名を入力してください', '', true); return; }
+          rec = { id: uid('A'), name: get('name'), kana: get('kana'), age: get('age'), addr: get('addr'), phone: get('phone'), phone2: '', email: get('email'), rt, hankyoDate: '2026/12/14 18:45', media: get('media'), owner: get('owner'), history: [], v: {} };
+        } else if (objKey === 'opp') {
+          if (!get('name')) { toast('商談名を入力してください', '', true); return; }
+          rec = { id: uid('O'), name: get('name'), sellerId: get('sellerId'), rt, stage: get('stage'), owner: get('owner'), hankyoDate: '2026/12/14', closeDate: get('closeDate'), baikaiDate: '', baikaiRenew: '', history: [], v: {} };
+        } else {
+          if (!get('name')) { toast('プロジェクト名を入力してください', '', true); return; }
+          const opp = findRec('opp', get('oppId'));
+          rec = { id: uid('R'), name: get('name'), oppId: get('oppId'), sellerId: preset.sellerId || (opp ? opp.sellerId : ''), rt, owner: get('owner'), tohon: get('tohon'), history: [], v: {} };
+        }
+        DB[objKey].unshift(rec);
+        closeModal();
+        go('detail', objKey, rec.id);
+        toast(o.label + 'を作成しました', recDisplayName(objKey, rec));
+      });
+    }
+
+    /* ================= delete / copy ================= */
+    function confirmDelete(objKey, id) {
+      const rec = findRec(objKey, id); if (!rec) return;
+      openModal('レコードを削除',
+        '<p>「' + esc(recDisplayName(objKey, rec)) + '」を削除しますか？この操作はモック内でのみ有効です。</p>',
+        '<button class="btn" id="mCancel">キャンセル</button><button class="btn destructive" id="mDel" style="border-color:var(--error)">削除</button>');
+      $('#mCancel').addEventListener('click', closeModal);
+      $('#mDel').addEventListener('click', () => {
+        DB[objKey] = DB[objKey].filter(r => r.id !== id);
+        closeModal();
+        toast('レコードを削除しました', recDisplayName(objKey, rec), true);
+        go('list', objKey);
+      });
+    }
+    function copyRecord(objKey, id) {
+      const rec = findRec(objKey, id); if (!rec) return;
+      const copy = JSON.parse(JSON.stringify(rec));
+      copy.id = uid(id.charAt(0));
+      copy.name = rec.name ? rec.name + '（コピー）' : copy.name;
+      if (objKey === 'lead') copy.sei = rec.sei + '（コピー）';
+      copy.history = [];
+      DB[objKey].unshift(copy);
+      toast('レコードをコピーしました', recDisplayName(objKey, copy));
+      go('detail', objKey, copy.id);
+    }
+
+    /* ================= activity form ================= */
+    function openActivityForm(objKey, rec, type) {
+      const meta = ACT_META[type];
+      const titles = { log: '活動を記録', todo: '新規 ToDo', event: '新規行動', email: 'メールを送信' };
+      const body = '<div class="form-grid">' +
+        formField('件名', 'title', '', { req: true, full: true, ph: type === 'todo' ? '例: アポ報告書' : '件名を入力' }) +
+        formField('期日', 'due', '12/20', { ph: '例: 12/20' }) +
+        formField('種別', 'typeLabel', meta.label, { select: [meta.label] }) +
+        formField('コメント', 'note', '', { textarea: true, full: true }) + '</div>';
+      openModal(titles[type], body, '<button class="btn" id="mCancel">キャンセル</button><button class="btn brand" id="mSaveAct">保存</button>');
+      $('#mCancel').addEventListener('click', closeModal);
+      $('#mSaveAct').addEventListener('click', () => {
+        const title = $('#nf-title').value.trim();
+        if (!title) { toast('件名を入力してください', '', true); return; }
+        const acts = seedActivities(objKey, rec);
+        acts.unshift({ id: uid('act'), type, title, due: $('#nf-due').value.trim() || '12/20', dueLabel: $('#nf-due').value.trim(), upcoming: type === 'todo' || type === 'event', done: false, note: $('#nf-note').value.trim() });
+        closeModal();
+        render();
+        toast('活動を作成しました', title);
+      });
+    }
+
+    /* ================= global search ================= */
+    const searchInput = $('#globalSearch'), searchBox = $('#searchResults');
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { searchBox.classList.remove('open'); searchBox.innerHTML = ''; return; }
+      let html = '', found = 0;
+      Object.keys(DB).forEach(ok => {
+        const hits = DB[ok].filter(r => recDisplayName(ok, r).toLowerCase().includes(q) || JSON.stringify(r).toLowerCase().includes(q)).slice(0, 4);
+        if (hits.length) {
+          found += hits.length;
+          html += '<div class="sr-group">' + esc(OBJECTS[ok].label) + '</div>' + hits.map(r =>
+            '<button class="sr-item" data-sr="' + ok + ':' + r.id + '">' + objIcon(ok, true) + '<span>' + esc(recDisplayName(ok, r)) + '</span></button>').join('');
+        }
+      });
+      searchBox.innerHTML = found ? html : '<div class="sr-empty">「' + esc(searchInput.value.trim()) + '」に一致するレコードはありません。</div>';
+      searchBox.classList.add('open');
+      $$('#searchResults [data-sr]').forEach(b => b.addEventListener('mousedown', e => {
+        e.preventDefault();
+        const [o, id] = b.dataset.sr.split(':');
+        searchBox.classList.remove('open'); searchInput.value = '';
+        go('detail', o, id);
+      }));
+    });
+    searchInput.addEventListener('blur', () => setTimeout(() => searchBox.classList.remove('open'), 150));
+
+    /* ================= launcher & utility bar ================= */
+    $('#launcherBtn').addEventListener('click', e => { e.stopPropagation(); $('#launcherPop').classList.toggle('open'); });
+    document.addEventListener('click', e => { if (!e.target.closest('#launcherPop') && !e.target.closest('#launcherBtn')) $('#launcherPop').classList.remove('open'); });
+
+    function openUtilPanel(kind) {
+      const p = $('#utilPanel');
+      if (p.classList.contains('open') && p.dataset.kind === kind) { p.classList.remove('open'); return; }
+      p.dataset.kind = kind;
+      if (kind === 'todo') {
+        const ups = allActivities().filter(x => x.act.upcoming);
+        p.innerHTML = '<header>To Do List<button class="icon-tool" data-close-util aria-label="閉じる">✕</button></header>' +
+          (ups.length ? ups.map(x => '<div class="act-line" style="padding:.55rem .9rem"><span class="tl-icon" style="background:' + ACT_META[x.act.type].color + '">' + IC[ACT_META[x.act.type].icon] + '</span><span class="tl-body"><a class="plain-link" href="#" data-util-go="' + x.obj + ':' + x.rec.id + '">' + esc(x.act.title) + '</a><br><span class="s">' + esc(OBJECTS[x.obj].label) + '：' + esc(recDisplayName(x.obj, x.rec)) + '</span></span><span class="due">' + esc(x.act.due) + '</span></div>').join('') : '<div class="act-empty">今後の ToDo はありません。</div>');
+      } else {
+        p.innerHTML = '<header>最近使ったデータ<button class="icon-tool" data-close-util aria-label="閉じる">✕</button></header>' +
+          (state.recent.length ? state.recent.map(x => '<div class="act-line" style="padding:.55rem .9rem">' + objIcon(x.obj, true) + '<span class="tl-body"><a class="plain-link" href="#" data-util-go="' + x.obj + ':' + x.id + '">' + esc(x.name) + '</a><br><span class="s">' + esc(OBJECTS[x.obj].label) + '</span></span></div>').join('') : '<div class="act-empty">まだレコードを開いていません。</div>');
+      }
+      p.classList.add('open');
+      $$('#utilPanel [data-close-util]').forEach(b => b.addEventListener('click', () => p.classList.remove('open')));
+      $$('#utilPanel [data-util-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const [o, id] = a.dataset.utilGo.split(':'); p.classList.remove('open'); go('detail', o, id); }));
+    }
+    $('#utilTodoBtn').addEventListener('click', () => openUtilPanel('todo'));
+    $('#utilRecentBtn').addEventListener('click', () => openUtilPanel('recent'));
+
+    /* ================= init ================= */
+    renderLauncher();
+    render();
+  </script>
+</body>
+</html>
